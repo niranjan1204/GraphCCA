@@ -1,0 +1,4 @@
+{
+  "dataset": "citeseer",
+  "search": {"skip_gram": [false], "word2vec_epochs": [5, 30]}
+}

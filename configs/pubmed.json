@@ -1,0 +1,6 @@
+{
+  "dataset": "pubmed",
+  "walks_per_node": 10,
+  "tune_seeds": 2,
+  "search": {"latent_dim": [16, 32, 64], "skip_gram": [false]}
+}
