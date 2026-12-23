@@ -72,8 +72,9 @@ def test_short_tune_and_run_on_real_cora_cover_all_three_tasks():
     links = result["links"]
     assert {"graphcca", "graphcca + views", "concat"} <= set(links["trained"])
     assert "adamic_adar" in links["unsupervised"]
-    assert "graphcca + text" in result["new_nodes"]
-    assert "graphcca" in result["classification"]
+    assert {"graphcca shared", "graphcca shared + views"} <= set(links["trained"])
+    assert {"graphcca + text", "graphcca shared + text"} <= set(result["new_nodes"])
+    assert {"graphcca", "graphcca shared"} <= set(result["classification"])
     report = summarise([result])
     for title in ("unsupervised", "trained", "new papers", "Node classification", "dimensions"):
         assert title in report

@@ -14,6 +14,7 @@ def default_search():
         "skip_gram": [False, True],
         "word2vec_epochs": [5],
         "latent_dim": [16, 32, 64],
+        "cca_weight": ["agreement", "flat"],
         "text_weight": [0.5, 1.0, 2.0, 4.0, 8.0],
         "link_weight": [0.0, 0.5, 1.0],
         "concat_weight": [0.25, 0.5, 1.0, 2.0],

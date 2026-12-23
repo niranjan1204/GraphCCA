@@ -10,7 +10,7 @@ import numpy as np
 import torch
 
 from graphcca.cca import classical_cca
-from graphcca.embeddings import beside_views, fit_cca, unit_rows
+from graphcca.embeddings import beside_views, fit_cca, fit_shared, shared_dims, unit_rows
 from graphcca.gae import graph_autoencoder
 
 # Trained link predictors are not fitted on these: they are as wide as the vocabulary.
@@ -29,7 +29,8 @@ def grid(config):
     """Return ``{method: [settings, ...]}``."""
     search = config.search
     widest = min(config.text_dim, config.node_dim)
-    classical = [{"latent_dim": k} for k in sorted({min(k, widest) for k in search["latent_dim"]})]
+    classical = [{"latent_dim": k} for k in shared_dims(config, widest)]
+    shared = [k | {"weight": w} for k, w in product(classical, search["cca_weight"])]
     latent = [{"latent_dim": k} for k in search["latent_dim"]]
     weights = [
         {"text_weight": t, "link_weight": w}
@@ -45,6 +46,10 @@ def grid(config):
         "classical cca": classical,
         "gae (links)": gae,
         "vgae (links + words)": gae,
+        "graphcca shared": shared,
+        "graphcca shared + views": [
+            k | w for k, w in product(shared[-len(search["cca_weight"]) :], weights)
+        ],
         "graphcca": latent,
         "graphcca + views": [k | w for k, w in product(latent[1:] or latent, weights)],
         "classical cca + views": [k | w for k, w in product(classical[-1:], weights)],
@@ -80,6 +85,10 @@ class Embedder:
                 ("classical", settings["latent_dim"]),
                 lambda: classical_cca(views.text, views.links, settings["latent_dim"]),
             )
+        elif method.startswith("graphcca shared"):
+            latent = self.shared(settings["latent_dim"]).embed(
+                views.text, views.links, settings["weight"]
+            )
         elif method.startswith("graphcca"):
             latent = self.cca(settings["latent_dim"]).latent
         else:
@@ -92,6 +101,12 @@ class Embedder:
         return self._once(
             ("bayesian", latent_dim),
             lambda: fit_cca(self.config, self.views.text, self.views.links, latent_dim),
+        )
+
+    def shared(self, latent_dim):
+        return self._once(
+            ("shared", latent_dim),
+            lambda: fit_shared(self.config, self.views.text, self.views.links, latent_dim),
         )
 
     def _gae(self, method, settings):

@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from graphcca.autoencoder import compress_features, tfidf
-from graphcca.cca import fit_bayesian_cca
+from graphcca.cca import fit_bayesian_cca, fit_shared_cca
 from graphcca.deepwalk import deepwalk
 
 
@@ -57,6 +57,17 @@ def fit_cca(config, first, second, latent_dim, **options):
     return fit_bayesian_cca(
         first, second, latent_dim, config.cca_tolerance, config.cca_max_iterations, **options
     )
+
+
+def fit_shared(config, first, second, latent_dim):
+    return fit_shared_cca(
+        first, second, latent_dim, config.cca_tolerance, config.cca_max_iterations
+    )
+
+
+def shared_dims(config, narrower):
+    """The latent sizes to try when only shared dimensions exist."""
+    return sorted({min(k, narrower) for k in config.search["latent_dim"]})
 
 
 def unit_rows(view):

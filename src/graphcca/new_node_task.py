@@ -7,7 +7,7 @@ import numpy as np
 import scipy.sparse as sp
 from sklearn.linear_model import Ridge
 
-from graphcca.embeddings import build_views, fit_cca, unit_rows
+from graphcca.embeddings import build_views, fit_cca, fit_shared, shared_dims, unit_rows
 from graphcca.link_prediction import NEGATIVES, cosine_scorer, evaluate
 from graphcca.splits import adjacency_from_edges
 
@@ -58,6 +58,8 @@ def split_nodes(adjacency, fraction, rng, excluded=()):
 def grid(config):
     search = config.search
     latent = search["latent_dim"]
+    narrower = min(config.text_dim, config.node_dim)
+    shared = list(product(shared_dims(config, narrower), search["cca_weight"]))
     return {
         "words": [{}],
         "tf-idf words": [{}],
@@ -72,6 +74,12 @@ def grid(config):
             for k, w in product(latent, search["new_text_weight"])
             if w
         ],
+        "graphcca shared": [{"latent_dim": k, "weight": w} for k, w in shared],
+        "graphcca shared + text": [
+            {"latent_dim": k, "weight": w, "text_weight": t}
+            for (k, w), t in product(shared, search["new_text_weight"])
+            if t
+        ],
     }
 
 
@@ -84,7 +92,18 @@ def _scores(config, split, features, seed, choices):
     views = build_views(config, split.known_adjacency, features, seed, fit_on=split.known)
     new, known = split.new, split.known
     content, structure = unit_rows(views.text), unit_rows(views.links)
-    spaces = {}
+    spaces, shared_models = {}, {}
+
+    def shared_space(latent_dim, weight):
+        if latent_dim not in shared_models:
+            shared_models[latent_dim] = fit_shared(
+                config, views.text[known], views.links[known], latent_dim
+            )
+        model = shared_models[latent_dim]
+        embedding = np.zeros((len(views.text), latent_dim))
+        embedding[known] = model.embed(views.text[known], views.links[known], weight)
+        embedding[new] = model.embed(views.text[new], weight=weight)
+        return embedding
 
     def joint_space(latent_dim):
         if latent_dim not in spaces:
@@ -109,6 +128,10 @@ def _scores(config, split, features, seed, choices):
             embedding = np.hstack((content, settings["link_weight"] * imputed))
         elif method == "graphcca":
             embedding = joint_space(settings["latent_dim"])
+        elif method.startswith("graphcca shared"):
+            embedding = shared_space(settings["latent_dim"], settings["weight"])
+            if method.endswith("+ text"):
+                embedding = np.hstack((unit_rows(embedding), settings["text_weight"] * content))
         else:
             latent = unit_rows(joint_space(settings["latent_dim"]))
             embedding = np.hstack((latent, settings["text_weight"] * content))

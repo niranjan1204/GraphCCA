@@ -1,9 +1,10 @@
 import numpy as np
+import pytest
 import scipy.sparse as sp
 import torch
 
 from graphcca.autoencoder import compress_features, tfidf
-from graphcca.cca import classical_cca, fit_bayesian_cca
+from graphcca.cca import classical_cca, fit_bayesian_cca, fit_shared_cca
 from graphcca.deepwalk import deepwalk, random_walks
 from graphcca.gae import graph_autoencoder
 from graphcca.link_prediction import (
@@ -98,6 +99,61 @@ def test_cca_warm_up_reaches_at_least_the_bound_of_the_plain_fit():
     plain = fit_bayesian_cca(first, second, latent_dim=8, start="random", warmup=0)
     warmed = fit_bayesian_cca(first, second, latent_dim=8)
     assert warmed.bounds[-1] >= plain.bounds[-1] - 1e-4 * abs(plain.bounds[-1])
+
+
+def views_with_private_structure(samples=800, seed=1):
+    """Two shared factors, and in each view two stronger factors the other never sees."""
+    rng = np.random.default_rng(seed)
+    shared, own_first, own_second = (rng.standard_normal((samples, 2)) for _ in range(3))
+    views = []
+    for own, width in ((own_first, 10), (own_second, 8)):
+        noise = 0.1 * rng.standard_normal((samples, width))
+        views.append(
+            shared @ rng.standard_normal((2, width))
+            + 3 * own @ rng.standard_normal((2, width))
+            + noise
+        )
+    return shared, np.hstack((own_first, own_second)), *views
+
+
+def test_shared_cca_bound_never_decreases_and_leaves_private_structure_out():
+    shared, private, first, second = views_with_private_structure()
+    model = fit_shared_cca(first, second, latent_dim=2)
+
+    steps = np.diff(model.bounds)
+    assert model.converged
+    assert (steps >= -1e-9 * np.abs(model.bounds[1:])).all()
+    assert (model.correlations > 0.9).all()
+    embedding = model.embed(first, second, weight="flat")
+    assert fit_quality(embedding, shared) > 0.98
+    assert fit_quality(embedding, private) < 0.2
+
+
+def test_shared_cca_weights_directions_by_their_correlation():
+    _, first, second = two_views()
+    model = fit_shared_cca(first, second, latent_dim=4)
+    r = model.correlations
+    assert (np.diff(r) <= 0).all()
+    np.testing.assert_allclose(
+        model.embed(first, second),
+        model.embed(first, second, weight="flat") * np.sqrt(r / (1 - r**2)),
+    )
+    with pytest.raises(ValueError, match="weight"):
+        model.embed(first, second, weight="other")
+
+
+def test_shared_cca_places_a_new_sample_from_one_view():
+    shared, _, first, second = views_with_private_structure()
+    model = fit_shared_cca(first[:600], second[:600], latent_dim=2)
+    coefficients = np.linalg.lstsq(model.embed(first[:600], second[:600]), shared[:600], rcond=None)
+    predicted = model.embed(first[600:]) @ coefficients[0]
+    assert np.corrcoef(predicted.ravel(), shared[600:].ravel())[0, 1] > 0.95
+
+
+def test_shared_cca_rejects_more_dimensions_than_a_view_has():
+    _, first, second = two_views()
+    with pytest.raises(ValueError, match="narrower"):
+        fit_shared_cca(first, second, latent_dim=9)
 
 
 def test_classical_cca_recovers_the_shared_signal():

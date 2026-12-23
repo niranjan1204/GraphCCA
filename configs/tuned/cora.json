@@ -425,6 +425,112 @@
     }
    }
   },
+  "graphcca shared": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "latent_dim": 32,
+      "weight": "agreement"
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.9435
+    },
+    "two_hop": {
+     "settings": {
+      "latent_dim": 50,
+      "weight": "flat"
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.6447
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "latent_dim": 32,
+      "weight": "agreement"
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.9435
+    },
+    "two_hop": {
+     "settings": {
+      "latent_dim": 32,
+      "weight": "flat"
+     },
+     "scorer": {
+      "hard_fraction": 0.5,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.6861
+    }
+   }
+  },
+  "graphcca shared + views": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "latent_dim": 50,
+      "link_weight": 0.0,
+      "text_weight": 0.5,
+      "weight": "agreement"
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.9461
+    },
+    "two_hop": {
+     "settings": {
+      "latent_dim": 50,
+      "link_weight": 0.0,
+      "text_weight": 2.0,
+      "weight": "flat"
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.6926
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "latent_dim": 50,
+      "link_weight": 0.5,
+      "text_weight": 4.0,
+      "weight": "agreement"
+     },
+     "scorer": {
+      "hard_fraction": 0.0,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.9534
+    },
+    "two_hop": {
+     "settings": {
+      "latent_dim": 50,
+      "link_weight": 0.0,
+      "text_weight": 8.0,
+      "weight": "agreement"
+     },
+     "scorer": {
+      "hard_fraction": 0.5,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.77
+    }
+   }
+  },
   "graphcca": {
    "unsupervised": {
     "uniform": {
@@ -581,6 +687,28 @@
   }
  },
  "new_nodes": {
+  "graphcca shared": {
+   "uniform": {
+    "latent_dim": 50,
+    "weight": "agreement"
+   },
+   "two_hop": {
+    "latent_dim": 50,
+    "weight": "flat"
+   }
+  },
+  "graphcca shared + text": {
+   "uniform": {
+    "latent_dim": 50,
+    "text_weight": 1.0,
+    "weight": "agreement"
+   },
+   "two_hop": {
+    "latent_dim": 50,
+    "text_weight": 4.0,
+    "weight": "flat"
+   }
+  },
   "words": {
    "uniform": {},
    "two_hop": {}
@@ -640,6 +768,16 @@
   "vgae (links + words)": {
    "dim": 64,
    "hidden": 128
+  },
+  "graphcca shared": {
+   "latent_dim": 50,
+   "weight": "agreement"
+  },
+  "graphcca shared + views": {
+   "latent_dim": 50,
+   "link_weight": 1.0,
+   "text_weight": 1.0,
+   "weight": "agreement"
   },
   "graphcca": {
    "latent_dim": 64
