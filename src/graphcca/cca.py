@@ -161,8 +161,12 @@ class SharedCCA:
     bounds: list
     converged: bool
 
-    def embed(self, first=None, second=None, weight="agreement"):
+    def embed(self, first=None, second=None, weight="agreement", confidence=None):
         """Coordinates of nodes that have both views, or only one of them.
+
+        ``confidence`` (one value in ``[0, 1]`` per node) says how far each node's second view
+        is trusted: its noise is divided by it. At 1 the views count as fitted, at 0 the node is
+        placed by its first view alone.
 
         With ``weight="agreement"`` the direction with correlation ``r`` is scaled by
         ``sqrt(r / (1 - r**2))``: the weight its product gets in the likelihood ratio of a
@@ -181,14 +185,20 @@ class SharedCCA:
         r = self.correlations
         combined = variates[0]
         if len(variates) == 2:
-            combined = (variates[0] + variates[1]) / np.sqrt(2 * (1 + r))
+            c = 1.0 if confidence is None else np.asarray(confidence, dtype=np.float64)[:, None]
+            combined = (variates[0] + c * variates[1]) / np.sqrt((1 + c) * (1 + c * r))
         if weight == "agreement":
             combined = combined * np.sqrt(r / (1 - r**2))
         return combined
 
 
-def fit_shared_cca(first, second, latent_dim, tolerance=1e-7, max_iterations=2000, warmup=20):
+def fit_shared_cca(
+    first, second, latent_dim, tolerance=1e-7, max_iterations=2000, warmup=20, confidence=None
+):
     """Fit ``x_m = mean_m + A_m z + noise_m``, ``noise_m ~ N(0, P_m^-1)``, variationally.
+
+    ``confidence`` gives each node's second view the noise precision ``c P_2``, so nodes whose
+    second view is poorly estimated pull the fit less and lean on their first view.
 
     ``A_m`` has the same column-wise relevance prior as in :func:`fit_bayesian_cca`, and
     ``P_m`` a weak Wishart prior. The start is the maximum-likelihood solution, ordinary CCA,
@@ -197,51 +207,65 @@ def fit_shared_cca(first, second, latent_dim, tolerance=1e-7, max_iterations=200
     views = [np.asarray(v, dtype=np.float64) for v in (first, second)]
     if latent_dim > min(v.shape[1] for v in views):
         raise ValueError("The views share at most as many dimensions as the narrower one has")
-    means = [v.mean(axis=0) for v in views]
+    num_samples = len(views[0])
+    trust = np.ones(num_samples) if confidence is None else np.asarray(confidence, dtype=float)
+    if trust.shape != (num_samples,) or trust.min() < 0 or trust.max() > 1 or not trust.any():
+        raise ValueError("confidence must give one value in [0, 1] per node, not all zero")
+    # Per view, the weight of each node; a node with weight 0 has no observation in that view.
+    weights = [np.ones(num_samples), trust]
+    counts = [int(np.count_nonzero(w)) for w in weights]
+    means = [w @ v / w.sum() for v, w in zip(views, weights, strict=True)]
     views = [(v - m).T for v, m in zip(views, means, strict=True)]
-    num_samples = views[0].shape[1]
-    scales = [np.sqrt(v.size) / np.linalg.norm(v) for v in views]
+    scales = [
+        np.sqrt(len(v) * w.sum() / np.sum(v**2 * w)) for v, w in zip(views, weights, strict=True)
+    ]
     views = [v * s for v, s in zip(views, scales, strict=True)]
     dims = [len(v) for v in views]
-    scatters = [v @ v.T for v in views]
+    weighted = [v * w for v, w in zip(views, weights, strict=True)]
+    scatters = [a @ v.T for a, v in zip(weighted, views, strict=True)]
 
     covariances = [
-        c / num_samples + NOISE_PRIOR_SCALE / num_samples * np.eye(len(c)) for c in scatters
+        c / n + NOISE_PRIOR_SCALE / n * np.eye(len(c))
+        for c, n in zip(scatters, counts, strict=True)
     ]
-    correlations, directions = _canonical(*covariances, views[0] @ views[1].T / num_samples)
+    between = views[0] @ weighted[1].T / counts[1]
+    correlations, directions = _canonical(*covariances, between)
     correlations = np.clip(correlations[:latent_dim], 0, 0.999)
     loadings = [
         c @ w[:, :latent_dim] * np.sqrt(correlations)
         for c, w in zip(covariances, directions, strict=True)
     ]
     precisions = [np.linalg.inv(c - a @ a.T) for c, a in zip(covariances, loadings, strict=True)]
-    identity = np.eye(latent_dim)
-    z_cov = np.linalg.inv(
-        identity + sum(a.T @ p @ a for a, p in zip(loadings, precisions, strict=True))
+    z_mean, spread, weighted_spread, _ = _latent_posterior(
+        [a.T @ p @ a for a, p in zip(loadings, precisions, strict=True)],
+        [a.T @ p @ v for a, p, v in zip(loadings, precisions, views, strict=True)],
+        trust,
     )
-    z_mean = z_cov @ sum(a.T @ p @ v for a, p, v in zip(loadings, precisions, views, strict=True))
     alphas = [np.full(latent_dim, 1e-3) for _ in views]
     bounds, converged = [], False
 
     for iteration in range(warmup + max_iterations):
-        second_moment = z_mean @ z_mean.T + num_samples * z_cov
+        second_moments = [
+            (z_mean * w) @ z_mean.T + s
+            for w, s in zip(weights, (spread, weighted_spread), strict=True)
+        ]
         posteriors = [
-            _loading_posterior(p, v @ z_mean.T, second_moment, alpha)
-            for p, v, alpha in zip(precisions, views, alphas, strict=True)
+            _loading_posterior(p, v @ z_mean.T, s, alpha)
+            for p, v, s, alpha in zip(precisions, weighted, second_moments, alphas, strict=True)
         ]
         loadings = [q.mean for q in posteriors]
-        z_cov = np.linalg.inv(
-            identity + sum(q.gram(p) for q, p in zip(posteriors, precisions, strict=True))
+        z_mean, spread, weighted_spread, log_det = _latent_posterior(
+            [q.gram(p) for q, p in zip(posteriors, precisions, strict=True)],
+            [a.T @ p @ v for a, p, v in zip(loadings, precisions, views, strict=True)],
+            trust,
         )
-        z_mean = z_cov @ sum(
-            a.T @ p @ v for a, p, v in zip(loadings, precisions, views, strict=True)
-        )
-        second_moment = z_mean @ z_mean.T + num_samples * z_cov
+        second_moments = [
+            (z_mean * w) @ z_mean.T + s
+            for w, s in zip(weights, (spread, weighted_spread), strict=True)
+        ]
 
-        bound = -0.5 * np.trace(second_moment) + 0.5 * num_samples * (
-            np.linalg.slogdet(z_cov)[1] + latent_dim
-        )
-        for m, (view, q, dim) in enumerate(zip(views, posteriors, dims, strict=True)):
+        bound = -0.5 * np.trace(second_moments[0]) + 0.5 * (log_det + num_samples * latent_dim)
+        for m, (q, dim) in enumerate(zip(posteriors, dims, strict=True)):
             column_norms = q.column_norms()
             alpha_shape = PRIOR_SHAPE + dim / 2
             alpha_rate = PRIOR_RATE + column_norms / 2
@@ -249,14 +273,15 @@ def fit_shared_cca(first, second, latent_dim, tolerance=1e-7, max_iterations=200
                 alphas[m] = alpha_shape / alpha_rate
             log_alpha = digamma(alpha_shape) - np.log(alpha_rate)
 
-            cross = q.mean @ (z_mean @ view.T)
-            residual = scatters[m] - cross - cross.T + q.outer(second_moment)
+            cross = q.mean @ (z_mean @ weighted[m].T)
+            residual = scatters[m] - cross - cross.T + q.outer(second_moments[m])
             inverse_scale = residual + NOISE_PRIOR_SCALE * np.eye(dim)
-            dof = dim + num_samples
+            dof = dim + counts[m]
             precisions[m] = dof * np.linalg.inv((inverse_scale + inverse_scale.T) / 2)
 
             # The data, noise prior and noise posterior terms, taken together.
-            bound += -0.5 * num_samples * dim * np.log(np.pi)
+            bound += -0.5 * counts[m] * dim * np.log(np.pi)
+            bound += 0.5 * dim * np.sum(np.log(weights[m][weights[m] > 0]))
             bound += 0.5 * dim * dim * np.log(NOISE_PRIOR_SCALE)
             bound += -0.5 * dof * np.linalg.slogdet(inverse_scale)[1]
             bound += multigammaln(dof / 2, dim) - multigammaln(dim / 2, dim)
@@ -285,6 +310,25 @@ def fit_shared_cca(first, second, latent_dim, tolerance=1e-7, max_iterations=200
         bounds,
         converged,
     )
+
+
+def _latent_posterior(grams, projections, trust):
+    """``q(z_n)`` for every node, when the second view of node ``n`` counts ``trust[n]`` times.
+
+    ``q(z_n)`` has covariance ``(I + G_1 + c_n G_2)^-1``. One change of basis diagonalises it for
+    every ``c_n`` at once. Returns the means, the sum of the covariances, their sum weighted by
+    ``trust`` and the sum of their log-determinants.
+    """
+    base = np.linalg.cholesky(np.eye(len(grams[0])) + grams[0])
+    whiten = np.linalg.inv(base)
+    values, vectors = np.linalg.eigh(whiten @ grams[1] @ whiten.T)
+    basis = whiten.T @ vectors
+    shrink = 1 / (1 + np.outer(values, trust))
+    means = basis @ (shrink * (basis.T @ (projections[0] + projections[1] * trust)))
+    spread = (basis * shrink.sum(axis=1)) @ basis.T
+    weighted_spread = (basis * (shrink @ trust)) @ basis.T
+    log_det = -2 * len(trust) * np.sum(np.log(np.diag(base))) + np.sum(np.log(shrink))
+    return means, spread, weighted_spread, log_det
 
 
 @dataclass(frozen=True)

@@ -150,6 +150,24 @@ def test_shared_cca_places_a_new_sample_from_one_view():
     assert np.corrcoef(predicted.ravel(), shared[600:].ravel())[0, 1] > 0.95
 
 
+def test_shared_cca_confidence_sets_how_far_the_second_view_counts():
+    _, first, second = two_views()
+    plain = fit_shared_cca(first, second, latent_dim=2)
+    full = fit_shared_cca(first, second, latent_dim=2, confidence=np.ones(len(first)))
+    np.testing.assert_allclose(full.embed(first, second), plain.embed(first, second), atol=1e-6)
+
+    confidence = np.where(np.arange(len(first)) % 2, 1.0, 0.0)
+    model = fit_shared_cca(first, second, latent_dim=2, confidence=confidence)
+    assert model.converged
+    # A node with no confidence is placed by its first view alone.
+    np.testing.assert_allclose(
+        model.embed(first, second, confidence=confidence)[confidence == 0],
+        model.embed(first)[confidence == 0],
+    )
+    with pytest.raises(ValueError, match="confidence"):
+        fit_shared_cca(first, second, latent_dim=2, confidence=2 * confidence)
+
+
 def test_shared_cca_rejects_more_dimensions_than_a_view_has():
     _, first, second = two_views()
     with pytest.raises(ValueError, match="narrower"):
