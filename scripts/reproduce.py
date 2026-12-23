@@ -76,8 +76,8 @@ PQ = [(p, q) for p in (0.25, 1.0, 4.0) for q in (0.25, 1.0, 4.0)]
 
 
 def seeds_for(method, dataset, seeds):
-    """Pubmed is run five times and the slowest methods fewer. One GALA run takes 25 minutes."""
-    if dataset == "pubmed":
+    """Pubmed and the 1000-step variants are run five times, the slowest methods fewer."""
+    if dataset == "pubmed" or method.endswith("-1000"):
         seeds = min(seeds, 5)
     if method == "gala":
         return min(seeds, 3 if dataset == "cora" else 1)
