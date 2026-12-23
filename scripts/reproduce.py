@@ -8,6 +8,7 @@ those (citeseer.npz and pubmed.npz from github.com/abojchevski/graph2gauss).
 """
 
 import argparse
+import fcntl
 import json
 import os
 import tempfile
@@ -75,7 +76,9 @@ PQ = [(p, q) for p in (0.25, 1.0, 4.0) for q in (0.25, 1.0, 4.0)]
 
 
 def seeds_for(method, dataset, seeds):
-    """The slowest methods are run fewer times. One GALA run takes 25 minutes beyond Cora."""
+    """Pubmed is run five times and the slowest methods fewer. One GALA run takes 25 minutes."""
+    if dataset == "pubmed":
+        seeds = min(seeds, 5)
     if method == "gala":
         return min(seeds, 3 if dataset == "cora" else 1)
     return min(seeds, 3) if dataset == "pubmed" and method.startswith("ar") else seeds
@@ -87,13 +90,11 @@ def walk_vectors(key, adjacency, seed, p=1.0, q=1.0):
     if not folder:
         return node2vec(adjacency, seed, p, q)
     path = Path(folder) / f"{'-'.join(map(str, key))}-{seed}-{p}-{q}.npy"
-    if path.exists():
+    with open(f"{path}.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)  # another worker may be making the same vectors
+        if not path.exists():
+            np.save(path, node2vec(adjacency, seed, p, q))
         return np.load(path)
-    vectors = node2vec(adjacency, seed, p, q)
-    partial = path.with_suffix(f".{os.getpid()}.npy")
-    np.save(partial, vectors)
-    partial.replace(path)
-    return vectors
 
 
 def embed(method, dataset, adjacency, features, split, seed, task, walk):
@@ -285,7 +286,7 @@ def jobs(args, walks):
                     if seed < seeds_for(method, dataset, args.seeds):
                         job = (function, dataset, method, seed, walks[task, dataset])
                         yield (task, dataset, method, seed), job
-            if args.g2g_data and dataset != "cora":
+            if args.g2g_data and dataset != "cora" and seed < seeds_for("", dataset, args.seeds):
                 for task in ("link", "inductive"):
                     key = ("g2g", dataset, task, seed)
                     yield key, (g2g_job, args.g2g_data, dataset, task, seed)
@@ -317,6 +318,7 @@ def main():
                 item[0][2] == "gala",  # slowest last
                 item[0][3],
                 item[0][1] == "pubmed",
+                item[0][2] not in ("deepwalk", "node2vec"),  # others reuse their vectors
             )
         )
         print(len(pending), "runs to do", flush=True)

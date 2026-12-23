@@ -19,7 +19,7 @@ class GraphEncoder(nn.Module):
         )
 
     def forward(self, graph, features):
-        first = self.first if features is None else torch.sparse.mm(features, self.first)
+        first = self.first if features is None else multiply(features, self.first)
         hidden = torch.relu(torch.sparse.mm(graph, first))
         mean = torch.sparse.mm(graph, hidden @ self.mean)
         if self.log_std is None:
@@ -70,7 +70,6 @@ def graph_autoencoder(
     val_labels = np.r_[np.ones(len(split.val_pos)), np.zeros(len(split.val_neg))]
     best_score, best = -1.0, None
     for _ in range(epochs):
-        model.train()
         for _ in range(5 if adversarial else 1):
             optimizer.zero_grad()
             mean, log_std, sample = encode()
@@ -91,14 +90,17 @@ def graph_autoencoder(
             loss_function(critic(sample), ones).backward()
             fool_optimizer.step()
 
-        model.eval()
-        with torch.no_grad():
-            embedding = model(graph, inputs)[0].numpy()
-        scores = np.sum(embedding[val_pairs[:, 0]] * embedding[val_pairs[:, 1]], axis=1)
-        score = roc_auc_score(val_labels, scores) if keep == "best" else 0.0
-        if score > best_score or keep == "last":
-            best_score, best = score, embedding.copy()
-    return best
+        if keep == "best":
+            with torch.no_grad():
+                embedding = model(graph, inputs)[0].numpy()
+            scores = np.sum(embedding[val_pairs[:, 0]] * embedding[val_pairs[:, 1]], axis=1)
+            score = roc_auc_score(val_labels, scores)
+            if score > best_score:
+                best_score, best = score, embedding.copy()
+    if keep == "best":
+        return best
+    with torch.no_grad():
+        return model(graph, inputs)[0].numpy()
 
 
 def _reconstruction_loss(split, exact_limit=5000):
@@ -147,10 +149,22 @@ def normalised_graph(adjacency):
 
 
 def row_normalised(features):
-    """Features with each row summing to one, as a torch sparse matrix."""
+    """Features with each row summing to one, ready for :func:`multiply`."""
     features = sp.csr_matrix(features, dtype=np.float32)
     sums = np.asarray(features.sum(axis=1)).ravel()
-    return _to_torch(sp.diags(1 / np.where(sums == 0, 1, sums)) @ features)
+    return as_input(sp.diags(1 / np.where(sums == 0, 1, sums)) @ features)
+
+
+def as_input(features):
+    """A sparse or a dense torch matrix, whichever is faster to multiply by."""
+    features = sp.csr_matrix(features, dtype=np.float32)
+    if features.nnz > 0.03 * np.prod(features.shape):
+        return torch.as_tensor(features.toarray())
+    return _to_torch(features)
+
+
+def multiply(matrix, weight):
+    return torch.sparse.mm(matrix, weight) if matrix.is_sparse else matrix @ weight
 
 
 def _normalise(adjacency):

@@ -11,7 +11,7 @@ import scipy.sparse as sp
 import torch
 from torch import nn
 
-from graphcca.gae import _to_torch, normalised_graph
+from graphcca.gae import _to_torch, as_input, multiply, normalised_graph
 
 
 def gala(
@@ -45,10 +45,10 @@ def gala(
     optimizer = torch.optim.Adam(weights, lr=learning_rate)
     edges = torch.as_tensor(np.column_stack(sp.triu(adjacency, k=1).nonzero()))
 
-    words = _to_torch(sp.csr_matrix(inputs.numpy()))  # mostly zeros, so much faster
+    words = as_input(features)
 
     def encode():
-        hidden = torch.relu(torch.sparse.mm(smooth, torch.sparse.mm(words, weights[0])))
+        hidden = torch.relu(torch.sparse.mm(smooth, multiply(words, weights[0])))
         for weight in weights[1 : len(widths)]:
             hidden = torch.relu(torch.sparse.mm(smooth, hidden @ weight))
         return hidden

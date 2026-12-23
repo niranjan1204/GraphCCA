@@ -4,7 +4,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from graphcca.gae import normalised_graph, row_normalised
+from graphcca.gae import multiply, normalised_graph, row_normalised
 
 
 def dgi(adjacency, features, seed, dim=512, learning_rate=1e-3, patience=20, epochs=2000):
@@ -26,7 +26,7 @@ def dgi(adjacency, features, seed, dim=512, learning_rate=1e-3, patience=20, epo
     best, stale, state = np.inf, 0, None
     for _ in range(epochs):
         optimizer.zero_grad()
-        projected = torch.sparse.mm(inputs, weight)
+        projected = multiply(inputs, weight)
         real = encode(projected)
         # Shuffling the input rows is the same as shuffling their projections.
         fake = encode(projected[torch.randperm(num_nodes)])

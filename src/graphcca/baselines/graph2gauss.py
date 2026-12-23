@@ -10,7 +10,7 @@ import torch
 from sklearn.metrics import roc_auc_score
 from torch import nn
 
-from graphcca.gae import _to_torch
+from graphcca.gae import as_input, multiply
 
 
 def hop_sets(adjacency, max_hops):
@@ -39,7 +39,7 @@ class Gaussians(nn.Module):
         nn.init.xavier_uniform_(self.spread.weight)
 
     def forward(self, inputs):
-        hidden = torch.relu(torch.sparse.mm(inputs, self.first) + self.bias)
+        hidden = torch.relu(multiply(inputs, self.first) + self.bias)
         return self.mean(hidden), nn.functional.elu(self.spread(hidden)) + 1 + 1e-8
 
 
@@ -72,10 +72,10 @@ def graph2gauss(
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     features = sp.csr_matrix(features, dtype=np.float32)
-    inputs = _to_torch(features)
+    inputs = as_input(features)
     visible = np.setdiff1d(np.arange(adjacency.shape[0]), hidden_nodes)
     graph = adjacency.tocsr()[visible][:, visible]
-    seen_inputs = _to_torch(features[visible])
+    seen_inputs = as_input(features[visible])
     num_nodes = len(visible)
 
     sets = hop_sets(graph, max_hops)
