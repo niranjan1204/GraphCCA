@@ -45,9 +45,11 @@ def gala(
     optimizer = torch.optim.Adam(weights, lr=learning_rate)
     edges = torch.as_tensor(np.column_stack(sp.triu(adjacency, k=1).nonzero()))
 
+    words = _to_torch(sp.csr_matrix(inputs.numpy()))  # mostly zeros, so much faster
+
     def encode():
-        hidden = inputs
-        for weight in weights[: len(widths)]:
+        hidden = torch.relu(torch.sparse.mm(smooth, torch.sparse.mm(words, weights[0])))
+        for weight in weights[1 : len(widths)]:
             hidden = torch.relu(torch.sparse.mm(smooth, hidden @ weight))
         return hidden
 

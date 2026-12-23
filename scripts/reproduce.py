@@ -75,9 +75,10 @@ PQ = [(p, q) for p in (0.25, 1.0, 4.0) for q in (0.25, 1.0, 4.0)]
 
 
 def seeds_for(method, dataset, seeds):
-    """The slowest methods are run fewer times."""
-    slow = method == "gala" or (dataset == "pubmed" and method.startswith("ar"))
-    return min(seeds, 3) if slow else seeds
+    """The slowest methods are run fewer times. One GALA run takes 25 minutes beyond Cora."""
+    if method == "gala":
+        return min(seeds, 3 if dataset == "cora" else 1)
+    return min(seeds, 3) if dataset == "pubmed" and method.startswith("ar") else seeds
 
 
 def walk_vectors(key, adjacency, seed, p=1.0, q=1.0):
@@ -310,7 +311,14 @@ def main():
     def run(pool, wanted):
         pending = [(key, job) for key, job in wanted if key not in results]
         # One seed of everything first, so that partial tables are already complete.
-        pending.sort(key=lambda item: (item[0][0] != "tune", item[0][3], item[0][1] == "pubmed"))
+        pending.sort(
+            key=lambda item: (
+                item[0][0] != "tune",
+                item[0][2] == "gala",  # slowest last
+                item[0][3],
+                item[0][1] == "pubmed",
+            )
+        )
         print(len(pending), "runs to do", flush=True)
         started = time.time()
         futures = {pool.submit(*job): key for key, job in pending}
