@@ -27,53 +27,130 @@ class GraphEncoder(nn.Module):
         return mean, torch.sparse.mm(graph, hidden @ self.log_std)
 
 
-def graph_autoencoder(split, features=None, variational=False, hidden=32, dim=16, epochs=300):
-    """Train on the training edges and return the node embedding with the best validation AUC.
+def graph_autoencoder(
+    split,
+    features=None,
+    variational=False,
+    hidden=32,
+    dim=16,
+    epochs=300,
+    adversarial=False,
+    learning_rate=0.01,
+    keep="best",
+):
+    """Train on the training edges and return the node embedding.
 
-    Each epoch contrasts the training edges with as many random pairs, which matches the
-    class-balanced reconstruction loss of the paper in expectation.
+    ``adversarial`` adds the regulariser of ARGA (Pan et al., 2018): after five reconstruction
+    steps a discriminator learns to tell the codes from standard normal draws, and one step of
+    the encoder works against it. ``keep="best"`` returns the epoch with the best validation
+    AUC, ``"last"`` the final one as the papers do.
     """
     num_nodes = split.train_adjacency.shape[0]
-    graph = _to_torch(_normalise(split.train_adjacency + sp.eye(num_nodes)))
-    inputs = None
-    if features is not None:
-        features = sp.csr_matrix(features, dtype=np.float32)
-        sums = np.asarray(features.sum(axis=1)).ravel()
-        inputs = _to_torch(sp.diags(1 / np.where(sums == 0, 1, sums)) @ features)
+    graph = normalised_graph(split.train_adjacency)
+    inputs = None if features is None else row_normalised(features)
     num_inputs = num_nodes if features is None else features.shape[1]
     model = GraphEncoder(num_inputs, hidden, dim, variational)
-    optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
-    positives = torch.as_tensor(split.train_pos)
+    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
+    reconstruction = _reconstruction_loss(split)
     loss_function = nn.functional.binary_cross_entropy_with_logits
+    if adversarial:
+        critic = nn.Sequential(
+            nn.Linear(dim, 16), nn.ReLU(), nn.Linear(16, 64), nn.ReLU(), nn.Linear(64, 1)
+        )
+        critic_optimizer = torch.optim.Adam(critic.parameters(), lr=0.001)
+        fool_optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
+        ones, zeros = torch.ones(num_nodes, 1), torch.zeros(num_nodes, 1)
+
+    def encode():
+        mean, log_std = model(graph, inputs)
+        sample = mean if log_std is None else mean + torch.randn_like(mean) * log_std.exp()
+        return mean, log_std, sample
 
     val_pairs = np.vstack((split.val_pos, split.val_neg))
     val_labels = np.r_[np.ones(len(split.val_pos)), np.zeros(len(split.val_neg))]
     best_score, best = -1.0, None
     for _ in range(epochs):
         model.train()
-        optimizer.zero_grad()
-        mean, log_std = model(graph, inputs)
-        sample = mean if log_std is None else mean + torch.randn_like(mean) * log_std.exp()
-        negatives = torch.randint(num_nodes, positives.shape)
-        pos = (sample[positives[:, 0]] * sample[positives[:, 1]]).sum(1)
-        neg = (sample[negatives[:, 0]] * sample[negatives[:, 1]]).sum(1)
-        loss = 0.5 * (
-            loss_function(pos, torch.ones_like(pos)) + loss_function(neg, torch.zeros_like(neg))
-        )
-        if log_std is not None:
-            divergence = -0.5 * (1 + 2 * log_std - mean**2 - (2 * log_std).exp()).sum(1)
-            loss = loss + divergence.mean() / num_nodes
-        loss.backward()
-        optimizer.step()
+        for _ in range(5 if adversarial else 1):
+            optimizer.zero_grad()
+            mean, log_std, sample = encode()
+            loss = reconstruction(sample)
+            if log_std is not None:
+                divergence = -0.5 * (1 + 2 * log_std - mean**2 - (2 * log_std).exp()).sum(1)
+                loss = loss + divergence.mean() / num_nodes
+            loss.backward()
+            optimizer.step()
+        if adversarial:
+            sample = encode()[2]
+            critic_optimizer.zero_grad()
+            real = critic(torch.randn(num_nodes, dim))
+            fake = critic(sample.detach())
+            (loss_function(real, ones) + loss_function(fake, zeros)).backward()
+            critic_optimizer.step()
+            fool_optimizer.zero_grad()
+            loss_function(critic(sample), ones).backward()
+            fool_optimizer.step()
 
         model.eval()
         with torch.no_grad():
             embedding = model(graph, inputs)[0].numpy()
         scores = np.sum(embedding[val_pairs[:, 0]] * embedding[val_pairs[:, 1]], axis=1)
-        score = roc_auc_score(val_labels, scores)
-        if score > best_score:
+        score = roc_auc_score(val_labels, scores) if keep == "best" else 0.0
+        if score > best_score or keep == "last":
             best_score, best = score, embedding.copy()
     return best
+
+
+def _reconstruction_loss(split, exact_limit=5000):
+    """Cross-entropy of ``sigmoid(z_i' z_j)`` against ``A + I``, the two classes weighted equally.
+
+    Up to ``exact_limit`` nodes every pair is scored, as in the paper; the gradient is written
+    out because it is several times faster than autograd there, so the value returned is only a
+    surrogate with that gradient. Beyond the limit the training edges are contrasted with as
+    many random pairs, which is the same loss in expectation.
+    """
+    adjacency = split.train_adjacency
+    num_nodes = adjacency.shape[0]
+    loss_function = nn.functional.binary_cross_entropy_with_logits
+    if num_nodes <= exact_limit:
+        rows, columns = (torch.as_tensor(i) for i in (adjacency + sp.eye(num_nodes)).nonzero())
+        positive_weight = 0.5 / len(rows)
+        negative_weight = 0.5 / (num_nodes**2 - len(rows))
+
+        def exact(sample):
+            with torch.no_grad():
+                residual = torch.sigmoid_(sample @ sample.T)
+                linked = residual[rows, columns]
+                residual *= negative_weight
+                residual[rows, columns] = (linked - 1) * positive_weight
+                gradient = 2 * residual @ sample
+            return (sample * gradient).sum()
+
+        return exact
+
+    edges = torch.as_tensor(split.train_pos)
+
+    def sampled(sample):
+        negatives = torch.randint(num_nodes, edges.shape)
+        pos = (sample[edges[:, 0]] * sample[edges[:, 1]]).sum(1)
+        neg = (sample[negatives[:, 0]] * sample[negatives[:, 1]]).sum(1)
+        return 0.5 * (
+            loss_function(pos, torch.ones_like(pos)) + loss_function(neg, torch.zeros_like(neg))
+        )
+
+    return sampled
+
+
+def normalised_graph(adjacency):
+    """``D^-1/2 (A + I) D^-1/2`` as a torch sparse matrix."""
+    return _to_torch(_normalise(adjacency + sp.eye(adjacency.shape[0])))
+
+
+def row_normalised(features):
+    """Features with each row summing to one, as a torch sparse matrix."""
+    features = sp.csr_matrix(features, dtype=np.float32)
+    sums = np.asarray(features.sum(axis=1)).ravel()
+    return _to_torch(sp.diags(1 / np.where(sums == 0, 1, sums)) @ features)
 
 
 def _normalise(adjacency):

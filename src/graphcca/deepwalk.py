@@ -48,30 +48,53 @@ def deepwalk(
 
 
 def linked_deepwalk(
-    adjacency, dim, walks_per_node, walk_length, rng, seed, links, window=5, steps=3000, batch=8192
+    adjacency,
+    dim,
+    walks_per_node,
+    walk_length,
+    rng,
+    seed,
+    links,
+    window=10,
+    steps=300,
+    batch=8192,
+    learning_rate=0.001,
 ):
     """DeepWalk trained on the walks and on the citation links at once.
 
-    The walk part is skip-gram with negative sampling on pairs drawn from the walks; ``links``
-    adds :class:`~graphcca.link_loss.LinkLoss`. It is written in torch because gensim takes no
-    second loss. As in word2vec, a node with no edge keeps its small random start.
+    gensim takes no second loss, so it first trains plain skip-gram on the walks. Its vectors
+    are then trained further in torch on the same walk loss plus
+    :class:`~graphcca.link_loss.LinkLoss`. As in word2vec, a node with no edge keeps its small
+    random start.
     """
     torch.manual_seed(seed)
     walks = random_walks(adjacency, walks_per_node, walk_length, rng)
+    model = Word2Vec(
+        [[str(node) for node in walk] for walk in walks],
+        vector_size=dim,
+        window=window,
+        epochs=1,
+        min_count=1,
+        seed=seed,
+        workers=1,
+        sg=1,
+        negative=NEGATIVE_SAMPLES,
+    )
+    num_nodes = adjacency.shape[0]
+    order = [model.wv.key_to_index[str(node)] for node in range(num_nodes)]
     lengths = np.array([len(w) for w in walks])
     tokens = np.concatenate([np.asarray(w, dtype=np.int64) for w in walks])
     ends = np.repeat(np.cumsum(lengths), lengths)
     starts = ends - np.repeat(lengths, lengths)
     centres = np.flatnonzero(np.repeat(lengths, lengths) > 1)
-    num_nodes = adjacency.shape[0]
     frequency = np.bincount(tokens[centres], minlength=num_nodes) ** 0.75
     frequency = torch.as_tensor(np.cumsum(frequency) / frequency.sum())
 
-    inputs = nn.Parameter((torch.rand(num_nodes, dim) - 0.5) / dim)
-    outputs = nn.Parameter(torch.zeros(num_nodes, dim))
+    inputs = nn.Parameter(torch.as_tensor(model.wv.vectors[order].copy()))
+    outputs = nn.Parameter(torch.as_tensor(model.syn1neg[order].copy()))
     link_loss = LinkLoss.build(links, num_nodes, batch // 8)
     parameters = [inputs, outputs, *(link_loss.parameters() if link_loss else ())]
-    optimizer = torch.optim.Adam(parameters, lr=0.02)
+    optimizer = torch.optim.Adam(parameters, lr=learning_rate)
     softplus = nn.functional.softplus
     for _ in range(steps if len(centres) else 0):
         position = centres[rng.integers(len(centres), size=batch)]
