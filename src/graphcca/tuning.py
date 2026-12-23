@@ -14,7 +14,7 @@ import torch
 from graphcca import link_task, new_node_task, node_task
 from graphcca.autoencoder import tfidf
 from graphcca.data import load_labels, load_planetoid
-from graphcca.embeddings import link_view, text_view
+from graphcca.embeddings import link_view, linked_link_view, linked_text_view, text_view
 from graphcca.link_prediction import NEGATIVES, cosine_scorer, evaluate, is_trained
 from graphcca.splits import split_edges
 
@@ -22,15 +22,24 @@ VIEW_KEYS = {
     "text": ("text_dim", "text_noise"),
     "links": ("node_dim", "skip_gram", "word2vec_epochs"),
 }
+# Chosen after the plain views, with their settings in place, and in the same way.
+LINKED_KEYS = {
+    "linked text": ("text_link_loss", "text_link_hard"),
+    "linked links": ("walk_link_loss", "walk_link_hard"),
+}
 
 
-def view_candidates(config):
+def view_candidates(config, view_keys=VIEW_KEYS):
     """``[(view, values), ...]`` for every setting of each view."""
-    return [
-        (view, dict(zip(keys, values, strict=True)))
-        for view, keys in VIEW_KEYS.items()
-        for values in product(*(config.search[k] for k in keys))
-    ]
+    candidates = []
+    for view, keys in view_keys.items():
+        for values in product(*(config.search[k] for k in keys)):
+            settings = dict(zip(keys, values, strict=True))
+            # Without a citation loss the share of its negatives changes nothing.
+            if view in LINKED_KEYS and not values[0] and values[1] != config.search[keys[1]][0]:
+                continue
+            candidates.append((view, settings))
+    return candidates
 
 
 def validate_view(config, candidate, seed):
@@ -44,13 +53,39 @@ def validate_view(config, candidate, seed):
     )
     if view == "text":
         embedding = text_view(config, tfidf(features.toarray()), seed)
-    else:
+    elif view == "links":
         embedding = link_view(config, split.train_adjacency, seed)
+    elif view == "linked text":
+        embedding = linked_text_view(
+            config,
+            tfidf(features.toarray()),
+            split.train_adjacency,
+            split.train_hard,
+            seed,
+        )
+    else:
+        embedding = linked_link_view(config, split.train_adjacency, split.train_hard, seed)
     score = cosine_scorer(embedding)
     return mean(
         evaluate(split.val_pos, negatives, score)["auc"]
         for negatives in (split.val_neg, split.val_hard)
     )
+
+
+def _choose_views(config, view_keys, pool, seeds):
+    candidates = view_candidates(config, view_keys)
+    jobs = {
+        (i, s): pool.submit(validate_view, config, c, s)
+        for i, c in enumerate(candidates)
+        for s in seeds
+    }
+    scores = [mean(jobs[i, s].result() for s in seeds) for i in range(len(candidates))]
+    chosen, table = {}, []
+    for view in view_keys:
+        rows = [(score, c[1]) for score, c in zip(scores, candidates, strict=True) if c[0] == view]
+        chosen |= max(rows, key=lambda r: r[0])[1]
+        table += [{"view": view, "settings": c, "val": score} for score, c in rows]
+    return chosen, table
 
 
 def validate_methods(config, task, seed):
@@ -68,20 +103,13 @@ def validate_methods(config, task, seed):
 def tune(config, pool, report=print):
     """Return ``{"views": ..., "links": ..., "new_nodes": ..., "classification": ...}``."""
     seeds = range(config.tune_seeds)
-    candidates = view_candidates(config)
-    jobs = {
-        (i, s): pool.submit(validate_view, config, c, s)
-        for i, c in enumerate(candidates)
-        for s in seeds
-    }
-    scores = [mean(jobs[i, s].result() for s in seeds) for i in range(len(candidates))]
     views, table = {}, []
-    for view in VIEW_KEYS:
-        rows = [(score, c[1]) for score, c in zip(scores, candidates, strict=True) if c[0] == view]
-        views |= max(rows, key=lambda r: r[0])[1]
-        table += [{"view": view, "settings": c, "val": score} for score, c in rows]
-    report(f"views: {views}")
-    config = config.with_values(views)
+    for view_keys in (VIEW_KEYS, LINKED_KEYS):
+        chosen, rows = _choose_views(config, view_keys, pool, seeds)
+        report(f"views: {chosen}")
+        config = config.with_values(chosen)
+        views |= chosen
+        table += rows
 
     jobs = {
         (t, s): pool.submit(validate_methods, config, t, s)

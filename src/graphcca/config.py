@@ -15,11 +15,19 @@ def default_search():
         "word2vec_epochs": [5],
         "latent_dim": [16, 32, 64],
         "cca_weight": ["agreement", "flat"],
-        "text_weight": [0.5, 1.0, 2.0, 4.0, 8.0],
-        "link_weight": [0.0, 0.5, 1.0],
-        "concat_weight": [0.25, 0.5, 1.0, 2.0],
+        # Combining methods get the same number of settings: 24 each.
+        "link_trust": [0.0, 1.0, 10.0],
+        "text_weight": [1.0, 4.0],
+        "link_weight": [0.0, 0.5],
+        "concat_weight": [0.125, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 4.0],
+        "new_concat_weight": [0.25, 0.5, 1.0, 2.0],
         "new_text_weight": [0.0, 0.5, 1.0, 2.0, 4.0],
-        "ridge_alpha": [0.1, 1.0, 10.0],
+        "ridge_alpha": [1.0, 10.0],
+        # The linked baselines: weight of the citation loss, share of two-hop negatives.
+        "text_link_loss": [0.0, 0.3, 1.0, 3.0],
+        "text_link_hard": [0.0, 0.5],
+        "walk_link_loss": [0.0, 0.3, 1.0, 3.0],
+        "walk_link_hard": [0.0, 0.5],
         "gae_size": [[32, 16], [64, 32], [128, 64]],
         "metric_rate": [0.003],
         "hard_fraction": [0.0, 0.5, 1.0],
@@ -45,6 +53,13 @@ class Config:
     text_hidden: int = 0
     autoencoder_epochs: int = 30
     autoencoder_batch_size: int = 256
+    # Linked views: trained on their own loss plus a citation-link loss
+    text_link_loss: float = 1.0
+    text_link_hard: float = 0.0
+    walk_link_loss: float = 1.0
+    walk_link_hard: float = 0.0
+    walk_steps: int = 3000
+    walk_batch: int = 8192
     # Bayesian CCA
     cca_tolerance: float = 1e-6
     cca_max_iterations: int = 2000

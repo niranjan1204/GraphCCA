@@ -17,7 +17,8 @@ from graphcca.report import summarise
 from graphcca.tuning import tune
 
 # Seeds below this are for tuning; test runs start here so their splits are never tuned on.
-FIRST_TEST_SEED = 100
+# Splits 100 to 109 shaped earlier changes to the method, so they are no longer used.
+FIRST_TEST_SEED = 300
 
 
 def main(argv=None):

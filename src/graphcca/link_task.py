@@ -26,7 +26,7 @@ def prepare(config, adjacency, features, seed):
     split = split_edges(
         adjacency, config.test_fraction, config.val_fraction, np.random.default_rng(seed)
     )
-    views = build_views(config, split.train_adjacency, features, seed)
+    views = build_views(config, split.train_adjacency, features, seed, hard_pairs=split.train_hard)
     return split, Embedder(config, views, split, seed)
 
 

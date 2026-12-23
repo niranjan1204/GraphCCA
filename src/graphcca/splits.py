@@ -66,6 +66,14 @@ def split_edges(adjacency, test_fraction, val_fraction, rng):
     )
 
 
+def link_pairs(adjacency, hard_pairs=None):
+    """The edges of a graph, each once, and its two-hop pairs unless a pool is given."""
+    upper = sp.triu(adjacency, k=1).tocoo()
+    if hard_pairs is None:
+        hard_pairs = np.column_stack(_two_hop_pairs(adjacency))
+    return np.column_stack((upper.row, upper.col)), hard_pairs
+
+
 def adjacency_from_edges(edges, num_nodes):
     ones = np.ones(len(edges))
     half = sp.csr_matrix((ones, (edges[:, 0], edges[:, 1])), shape=(num_nodes, num_nodes))

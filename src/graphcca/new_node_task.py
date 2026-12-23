@@ -7,7 +7,14 @@ import numpy as np
 import scipy.sparse as sp
 from sklearn.linear_model import Ridge
 
-from graphcca.embeddings import build_views, fit_cca, fit_shared, shared_dims, unit_rows
+from graphcca.embeddings import (
+    build_views,
+    fit_cca,
+    fit_shared,
+    link_confidence,
+    shared_dims,
+    unit_rows,
+)
 from graphcca.link_prediction import NEGATIVES, cosine_scorer, evaluate
 from graphcca.splits import adjacency_from_edges
 
@@ -57,28 +64,40 @@ def split_nodes(adjacency, fraction, rng, excluded=()):
 
 def grid(config):
     search = config.search
-    latent = search["latent_dim"]
     narrower = min(config.text_dim, config.node_dim)
-    shared = list(product(shared_dims(config, narrower), search["cca_weight"]))
+    widest = shared_dims(config, narrower)[-1]
+    imputed = [
+        {"ridge_alpha": a, "link_weight": w, "trust": t}
+        for a, w, t in product(
+            search["ridge_alpha"], search["new_concat_weight"], search["link_trust"]
+        )
+    ]
+    shared = [
+        {"latent_dim": widest, "weight": w, "trust": t}
+        for w, t in product(search["cca_weight"], search["link_trust"])
+    ]
+    with_text = [s | {"text_weight": t} for s, t in product(shared, search["new_text_weight"]) if t]
+    default = {"ridge_alpha": 1.0, "link_weight": 1.0, "trust": 1.0}
     return {
         "words": [{}],
         "tf-idf words": [{}],
         "text autoencoder": [{}],
-        "concat, links imputed from text": [
-            {"ridge_alpha": a, "link_weight": w}
-            for a, w in product(search["ridge_alpha"], search["concat_weight"])
-        ],
-        "graphcca": [{"latent_dim": k} for k in latent],
+        "concat, links imputed from text": imputed,
+        "graphcca": [{"latent_dim": k} for k in search["latent_dim"]],
         "graphcca + text": [
             {"latent_dim": k, "text_weight": w}
-            for k, w in product(latent, search["new_text_weight"])
+            for k, w in product(search["latent_dim"], search["new_text_weight"])
             if w
         ],
-        "graphcca shared": [{"latent_dim": k, "weight": w} for k, w in shared],
-        "graphcca shared + text": [
-            {"latent_dim": k, "weight": w, "text_weight": t}
-            for (k, w), t in product(shared, search["new_text_weight"])
-            if t
+        "graphcca shared": shared,
+        "graphcca shared + text": with_text,
+        "linked autoencoder": [{}],
+        "linked concat, links imputed from text": imputed,
+        "linked graphcca shared": shared,
+        "linked graphcca shared + text": with_text,
+        "default concat, links imputed from text": [default],
+        "default graphcca shared + text": [
+            {"latent_dim": widest, "weight": "agreement", "trust": 1.0, "text_weight": 1.0}
         ],
     }
 
@@ -89,48 +108,68 @@ def _test_split(config, adjacency, seed):
 
 def _scores(config, split, features, seed, choices):
     """Yield ``(method, settings, score function)``. Nothing is trained on the new nodes."""
-    views = build_views(config, split.known_adjacency, features, seed, fit_on=split.known)
+    both = build_views(config, split.known_adjacency, features, seed, fit_on=split.known)
     new, known = split.new, split.known
-    content, structure = unit_rows(views.text), unit_rows(views.links)
     spaces, shared_models = {}, {}
 
-    def shared_space(latent_dim, weight):
-        if latent_dim not in shared_models:
-            shared_models[latent_dim] = fit_shared(
-                config, views.text[known], views.links[known], latent_dim
+    def shared_space(views, linked, latent_dim, weight, trust):
+        confidence = link_confidence(views.degrees, trust)
+        if (linked, latent_dim, trust) not in shared_models:
+            shared_models[linked, latent_dim, trust] = fit_shared(
+                config,
+                views.text[known],
+                views.links[known],
+                latent_dim,
+                None if confidence is None else confidence[known],
             )
-        model = shared_models[latent_dim]
+        model = shared_models[linked, latent_dim, trust]
         embedding = np.zeros((len(views.text), latent_dim))
-        embedding[known] = model.embed(views.text[known], views.links[known], weight)
+        embedding[known] = model.embed(
+            views.text[known],
+            views.links[known],
+            weight,
+            None if confidence is None else confidence[known],
+        )
         embedding[new] = model.embed(views.text[new], weight=weight)
         return embedding
 
     def joint_space(latent_dim):
         if latent_dim not in spaces:
-            model = fit_cca(config, views.text[known], views.links[known], latent_dim)
-            embedding = np.zeros((len(views.text), latent_dim))
+            model = fit_cca(config, both.text[known], both.links[known], latent_dim)
+            embedding = np.zeros((len(both.text), latent_dim))
             embedding[known] = model.latent
-            embedding[new] = model.infer(0, views.text[new])
+            embedding[new] = model.infer(0, both.text[new])
             spaces[latent_dim] = embedding
         return spaces[latent_dim]
 
     for method, settings in choices:
-        if method == "words":
+        base = method.removeprefix("default ")
+        linked = base.startswith("linked ")
+        base = base.removeprefix("linked ")
+        views = both.linked() if linked else both
+        content = unit_rows(views.text)
+        if base == "words":
             embedding = views.words
-        elif method == "tf-idf words":
+        elif base == "tf-idf words":
             embedding = views.tfidf
-        elif method == "text autoencoder":
+        elif base in ("text autoencoder", "autoencoder"):
             embedding = views.text
-        elif method.startswith("concat"):
+        elif base.startswith("concat"):
+            structure = unit_rows(views.links)
+            confidence = link_confidence(views.degrees, settings["trust"])
+            if confidence is not None:
+                structure = structure * confidence[:, None]
             imputed = structure.copy()
             ridge = Ridge(alpha=settings["ridge_alpha"]).fit(content[known], structure[known])
             imputed[new] = unit_rows(ridge.predict(content[new]))
             embedding = np.hstack((content, settings["link_weight"] * imputed))
-        elif method == "graphcca":
+        elif base == "graphcca":
             embedding = joint_space(settings["latent_dim"])
-        elif method.startswith("graphcca shared"):
-            embedding = shared_space(settings["latent_dim"], settings["weight"])
-            if method.endswith("+ text"):
+        elif base.startswith("graphcca shared"):
+            embedding = shared_space(
+                views, linked, settings["latent_dim"], settings["weight"], settings["trust"]
+            )
+            if base.endswith("+ text"):
                 embedding = np.hstack((unit_rows(embedding), settings["text_weight"] * content))
         else:
             latent = unit_rows(joint_space(settings["latent_dim"]))
