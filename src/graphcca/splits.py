@@ -31,17 +31,20 @@ class EdgeSplit:
         return replace(self, val_neg=self.val_hard, test_neg=self.test_hard)
 
 
-def split_edges(adjacency, test_fraction, val_fraction, rng):
+def split_edges(adjacency, test_fraction, val_fraction, rng, keep_every_node=False):
     """Hold out test and validation edges and sample as many non-edges of each kind.
 
     ``train_adjacency`` contains the training edges only, so nothing learned from it can see
     a held-out edge. No validation or test negative is used twice within one kind.
+    ``keep_every_node`` leaves each node at least one training edge, as Graph2Gauss does.
     """
     upper = sp.triu(adjacency, k=1).tocoo()
     edges = np.column_stack((upper.row, upper.col))
     edges = edges[rng.permutation(len(edges))]
     num_test = int(len(edges) * test_fraction)
     num_val = int(len(edges) * val_fraction)
+    if keep_every_node:
+        edges = _held_out_first(edges, num_test + num_val, rng)
     bounds = [num_test, num_test + num_val]
 
     test_pos, val_pos, train_pos = np.split(edges, bounds)
@@ -72,6 +75,20 @@ def link_pairs(adjacency, hard_pairs=None):
     if hard_pairs is None:
         hard_pairs = np.column_stack(_two_hop_pairs(adjacency))
     return np.column_stack((upper.row, upper.col)), hard_pairs
+
+
+def _held_out_first(edges, count, rng):
+    """Reorder so that the first ``count`` edges can go without leaving a node with none."""
+    kept = np.zeros(len(edges), bool)
+    covered = np.zeros(edges.max() + 1, bool)
+    for index in rng.permutation(len(edges)):
+        a, b = edges[index]
+        if not (covered[a] and covered[b]):
+            kept[index] = covered[a] = covered[b] = True
+    free = np.flatnonzero(~kept)
+    if len(free) < count:
+        raise ValueError("Too few edges can be held out if every node keeps one")
+    return np.vstack((edges[free], edges[kept]))
 
 
 def adjacency_from_edges(edges, num_nodes):

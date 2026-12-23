@@ -51,6 +51,15 @@ def test_split_holds_out_edges_and_never_reuses_a_pair(dataset):
     assert not np.asarray(split.train_adjacency[held_out[:, 0], held_out[:, 1]]).any()
 
 
+def test_keep_every_node_leaves_each_node_a_training_edge(dataset):
+    adjacency = dataset[1]
+    split = split_edges(adjacency, 0.1, 0.05, np.random.default_rng(0), keep_every_node=True)
+    linked = np.asarray(adjacency.sum(axis=1)).ravel() > 0
+    assert np.all(np.asarray(split.train_adjacency.sum(axis=1)).ravel()[linked] > 0)
+    plain = split_edges(adjacency, 0.1, 0.05, np.random.default_rng(0))
+    assert len(split.test_pos) == len(plain.test_pos)
+
+
 def test_hard_negatives_share_a_neighbour(dataset):
     _, adjacency, _ = dataset
     split = split_edges(adjacency, 0.1, 0.05, np.random.default_rng(0))

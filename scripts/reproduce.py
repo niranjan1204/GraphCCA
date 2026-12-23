@@ -236,7 +236,8 @@ def g2g_job(folder, dataset, task, seed):
     adjacency, features = load_g2g(Path(folder) / f"{dataset}.npz")
     hops = {"citeseer": 3, "pubmed": 2}[dataset]
     if task == "link":
-        split = split_edges(adjacency, 0.1, 0.05, np.random.default_rng(seed))
+        # Their split leaves every node a training edge, which is worth about five points.
+        split = split_edges(adjacency, 0.1, 0.05, np.random.default_rng(seed), keep_every_node=True)
         mean, variance = graph2gauss(
             split.train_adjacency,
             features,
