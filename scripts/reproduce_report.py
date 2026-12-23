@@ -96,6 +96,11 @@ def cell(results, name, published):
     return f"{text} ({published:.1f}, {mean - published:+.1f})", mean - published
 
 
+def base(method):
+    """The method a longer-trained variant such as ``vgae-1000`` belongs to."""
+    return method.partition("-")[0]
+
+
 def table(title, runs, task, published, metrics, lines, verdicts):
     """``metrics`` is ``[(header, function of method to result name)]``."""
     methods = sorted({m for t, _, m in runs if t == task}, key=_order)
@@ -108,7 +113,7 @@ def table(title, runs, task, published, metrics, lines, verdicts):
             results = runs.get((task, dataset, method))
             if not results:
                 continue
-            source, numbers = published.get(method, (None, {}))
+            source, numbers = published.get(base(method), (None, {}))
             reference = numbers.get(dataset)
             if reference is not None and not isinstance(reference, tuple):
                 reference = (reference,)
@@ -131,7 +136,7 @@ def table(title, runs, task, published, metrics, lines, verdicts):
 
 def _order(method):
     names = [*LINK, *CLASSIFICATION, *CLUSTERING]
-    return (names.index(method) if method in names else len(names), method)
+    return (names.index(base(method)) if base(method) in names else len(names), method)
 
 
 def report(runs):
@@ -171,6 +176,8 @@ def report(runs):
         verdicts,
     )
     spectral = lambda name: lambda m: f"spectral_{name}" if m == "gala" else name  # noqa: E731
+    k_means = {m: r for m, r in runs.items() if m[0] == "node" and m[2] == "gala"}
+    runs = runs | {("node", d, "gala-kmeans"): r for (_, d, _), r in k_means.items()}
     table(
         "Node clustering",
         runs,
@@ -193,6 +200,9 @@ def report(runs):
             verdicts.append((f"Graph2Gauss {task}", dataset, "graph2gauss", gap, G2G))
         lines.append("")
 
+    # A variant is shown beside the paper's setting, not counted as another published number.
+    longer = {(t, d, base(m)): g for t, d, m, g, _ in verdicts if m != base(m)}
+    verdicts = [v for v in verdicts if v[2] == base(v[2])]
     short = [v for v in verdicts if v[3] < -TOLERANCE]
     head = [
         "# Reproduction of the published baselines",
@@ -203,10 +213,13 @@ def report(runs):
         "",
         "## Short of the published number",
         "",
-        "| task | dataset | method | difference | source |",
-        "|---|---|---|---|---|",
+        "| task | dataset | method | difference | 1000 steps or k-means | source |",
+        "|---|---|---|---|---|---|",
     ]
-    head += [f"| {t} | {d} | {m} | {g:+.1f} | {s} |" for t, d, m, g, s in short]
+    for t, d, m, g, s in short:
+        other = longer.get((t, d, m))
+        other = "" if other is None else f"{other:+.1f}"
+        head.append(f"| {t} | {d} | {m} | {g:+.1f} | {other} | {s} |")
     return "\n".join([*head, "", *lines])
 
 

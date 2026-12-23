@@ -42,7 +42,18 @@ DATA = "data/planetoid"
 DATASETS = ("cora", "citeseer", "pubmed")
 # Methods with no published number on these datasets: our own comparisons.
 OURS = ("autoencoder", "autoencoder+links", "deepwalk+links", "concat", "cca")
-GRAPH_NETWORKS = ("gae*", "vgae*", "vgae*-500", "gae", "vgae", "vgae-500", "arga", "arvga")
+# The variational models are still improving at the papers' 200 steps, so 1000 is run too.
+GRAPH_NETWORKS = (
+    "gae*",
+    "vgae*",
+    "vgae*-1000",
+    "gae",
+    "vgae",
+    "vgae-1000",
+    "arga",
+    "arvga",
+    "arvga-1000",
+)
 LINK = ("deepwalk", "node2vec", "deepwalk+features", "tadw", *GRAPH_NETWORKS, "gala", *OURS)
 NODE = (
     "features",
@@ -52,10 +63,10 @@ NODE = (
     "tadw",
     "gae",
     "vgae",
-    "vgae-500",
+    "vgae-1000",
     "arga",
     "arvga",
-    "arvga-500",
+    "arvga-1000",
     "dgi",
     "gala",
     *OURS,
@@ -173,7 +184,12 @@ def node_job(dataset, method, seed, walk=(1.0, 1.0)):
         inputs = embedding / np.maximum(embedding.sum(axis=1, keepdims=True), 1)
     result = {"classification": test, "val_classification": validation}
     result["classification_dgi"] = linear_probe(inputs, labels, seed)
-    result |= clustering.cluster(embedding, labels.classes, seed)
+    points = embedding
+    if method == "features":  # word counts are weighted by rarity before k-means
+        points = tfidf(embedding)
+    elif method == "gala":
+        points = unit_rows(embedding)
+    result |= clustering.cluster(points, labels.classes, seed)
     if method == "gala":  # the paper's clustering: spectral, on a nearest-neighbour graph
         spectral = clustering.cluster(unit_rows(embedding), labels.classes, seed, "spectral")
         result |= {f"spectral_{key}": value for key, value in spectral.items()}
