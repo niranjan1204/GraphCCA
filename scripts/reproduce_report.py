@@ -72,6 +72,31 @@ G2G_PUBLISHED = {
 DOT = ("gae", "vgae", "arga", "arvga", "gala")
 
 
+# What is not as the paper has it, and what was found when a number did not come out.
+NOTES = """## Where this departs from the papers
+
+| method | departure |
+|---|---|
+| VGAE, ARVGA | Also run with 1000 training steps (`-1000`). At the papers' 200 they are still improving. |
+| ARGA, ARVGA | Five reconstruction steps to each discriminator step. The authors' code could not be read, so this and the discriminator's widths are from memory of it. |
+| GAE family | Above 5000 nodes (Pubmed) a random sample of unlinked pairs stands in for all of them. |
+| GALA | Layer widths 256 and 128 and a link weight of 1 are our choice; the paper's supplement was not available. Clustering with k-means is shown too (`gala-kmeans`). |
+| Graph2Gauss | Runs on its authors' copies of Citeseer and Pubmed, made undirected, and scores a pair by the divergence averaged over both directions. 3 hops on Citeseer and 2 on Pubmed. |
+| TADW | No published number for this link task; its clustering numbers are compared. |
+
+## Gaps that were traced
+
+- **DeepWalk link prediction on Citeseer and Pubmed.** A 10% test split leaves many papers with no
+  training link (32% of held-out Citeseer links and 24% of Pubmed links touch one in the first
+  split). DeepWalk has nothing for them. Between papers that keep a link, AUC is 89.9 and 92.2, above
+  the published 80.5 and 84.4. How the VGAE authors scored such papers is not stated.
+- **Graph2Gauss link prediction.** With a plain random split it is 4 to 5 points short. Its authors'
+  split leaves every paper at least one training link; with that split it matches.
+- **K-means on words.** Matches only once word counts are weighted by rarity (tf-idf); on raw counts
+  it is far lower.
+"""  # noqa: E501
+
+
 def load(path):
     runs = {}
     for line in Path(path).read_text().splitlines():
@@ -220,7 +245,7 @@ def report(runs):
         other = longer.get((t, d, m))
         other = "" if other is None else f"{other:+.1f}"
         head.append(f"| {t} | {d} | {m} | {g:+.1f} | {other} | {s} |")
-    return "\n".join([*head, "", *lines])
+    return "\n".join([*head, "", NOTES, *lines])
 
 
 def main():
