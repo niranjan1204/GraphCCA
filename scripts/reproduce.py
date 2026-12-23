@@ -9,7 +9,10 @@ those (citeseer.npz and pubmed.npz from github.com/abojchevski/graph2gauss).
 
 import argparse
 import json
+import os
+import tempfile
 import time
+import warnings
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from multiprocessing import get_context
 from pathlib import Path
@@ -66,17 +69,33 @@ def seeds_for(method, dataset, seeds):
     return min(seeds, 3) if slow else seeds
 
 
+def walk_vectors(key, adjacency, seed, p=1.0, q=1.0):
+    """node2vec, kept on disk for the run: several methods start from the same vectors."""
+    folder = os.environ.get("GRAPHCCA_WALK_CACHE")
+    if not folder:
+        return node2vec(adjacency, seed, p, q)
+    path = Path(folder) / f"{'-'.join(map(str, key))}-{seed}-{p}-{q}.npy"
+    if path.exists():
+        return np.load(path)
+    vectors = node2vec(adjacency, seed, p, q)
+    partial = path.with_suffix(f".{os.getpid()}.npy")
+    np.save(partial, vectors)
+    partial.replace(path)
+    return vectors
+
+
 def embed(method, dataset, adjacency, features, split, seed, task, walk):
     """The embedding of one method; ``walk`` is node2vec's ``(p, q)``."""
     words = features.toarray()
     if method == "features":
         return words
+    key = (dataset, task)
     if method == "deepwalk":
-        return node2vec(adjacency, seed)
+        return walk_vectors(key, adjacency, seed)
     if method == "node2vec":
-        return node2vec(adjacency, seed, *walk)
+        return walk_vectors(key, adjacency, seed, *walk)
     if method == "deepwalk+features":
-        return np.hstack((unit_rows(node2vec(adjacency, seed)), unit_rows(words)))
+        return np.hstack((unit_rows(walk_vectors(key, adjacency, seed)), unit_rows(words)))
     if method == "tadw":
         return np.hstack(tadw(adjacency, tfidf(words), seed))
     if method == "dgi":
@@ -84,7 +103,7 @@ def embed(method, dataset, adjacency, features, split, seed, task, walk):
     if method == "gala":
         return gala(adjacency, features, seed, link_weight=1.0 if task == "link" else 0.0)
     if method in OURS:
-        return ours(method, adjacency, words, seed)
+        return ours(method, adjacency, words, seed, key)
     name, _, epochs = method.partition("-")
     variational = name.startswith(("v", "arv"))
     adversarial = name.startswith("ar")
@@ -102,7 +121,7 @@ def embed(method, dataset, adjacency, features, split, seed, task, walk):
     )
 
 
-def ours(method, adjacency, words, seed):
+def ours(method, adjacency, words, seed, key):
     """The autoencoder and DeepWalk, alone, trained on citations too, and joined."""
     torch.manual_seed(seed)
     edges, hard = link_pairs(adjacency)
@@ -115,14 +134,19 @@ def ours(method, adjacency, words, seed):
     )
     if method.startswith("autoencoder"):
         return text
-    structure = node2vec(adjacency, seed)
+    structure = walk_vectors(key, adjacency, seed)
     if method == "concat":
         return np.hstack((unit_rows(text), unit_rows(structure)))
     return classical_cca(text, structure, 32)
 
 
-def link_job(dataset, method, seed, walk=(1.0, 1.0)):
+def quiet():
     torch.set_num_threads(1)
+    warnings.filterwarnings("ignore", category=FutureWarning)
+
+
+def link_job(dataset, method, seed, walk=(1.0, 1.0)):
+    quiet()
     torch.manual_seed(seed)
     adjacency, features = load_planetoid(dataset, DATA)
     split = split_edges(adjacency, 0.1, 0.05, np.random.default_rng(seed))
@@ -137,7 +161,7 @@ def link_job(dataset, method, seed, walk=(1.0, 1.0)):
 
 def node_job(dataset, method, seed, walk=(1.0, 1.0)):
     """Classification and clustering of the same embedding, learned from the whole graph."""
-    torch.set_num_threads(1)
+    quiet()
     torch.manual_seed(seed)
     adjacency, features = load_planetoid(dataset, DATA)
     labels = load_labels(dataset, DATA)
@@ -190,7 +214,7 @@ def load_g2g(path):
 
 
 def g2g_job(folder, dataset, task, seed):
-    torch.set_num_threads(1)
+    quiet()
     adjacency, features = load_g2g(Path(folder) / f"{dataset}.npz")
     hops = {"citeseer": 3, "pubmed": 2}[dataset]
     if task == "link":
@@ -288,9 +312,11 @@ def main():
                     minutes = (time.time() - started) / 60
                     print(f"{number}/{len(pending)} after {minutes:.0f} min", flush=True)
 
-    with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
-        run(pool, list(tuning_jobs(args)))
-        run(pool, list(jobs(args, chosen_walks(args, results))))
+    with tempfile.TemporaryDirectory() as cache:
+        os.environ["GRAPHCCA_WALK_CACHE"] = cache  # read by the worker processes
+        with ProcessPoolExecutor(args.jobs, mp_context=get_context("spawn")) as pool:
+            run(pool, list(tuning_jobs(args)))
+            run(pool, list(jobs(args, chosen_walks(args, results))))
     print("done", flush=True)
 
 
