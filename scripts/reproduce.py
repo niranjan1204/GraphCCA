@@ -75,10 +75,12 @@ NODE = (
 PQ = [(p, q) for p in (0.25, 1.0, 4.0) for q in (0.25, 1.0, 4.0)]
 
 
-def seeds_for(method, dataset, seeds):
+def seeds_for(method, dataset, seeds, task="node"):
     """Pubmed and the 1000-step variants are run five times, the slowest methods fewer."""
     if dataset == "pubmed" or method.endswith("-1000"):
         seeds = min(seeds, 5)
+    if method == "gala" and task == "link":  # 500 steps, a quarter of the clustering runs
+        return min(seeds, 3 if dataset == "pubmed" else 5)
     if method == "gala":
         return min(seeds, 3 if dataset == "cora" else 1)
     return min(seeds, 3) if dataset == "pubmed" and method.startswith("ar") else seeds
@@ -114,7 +116,11 @@ def embed(method, dataset, adjacency, features, split, seed, task, walk):
     if method == "dgi":
         return dgi(adjacency, features, seed, dim=256 if dataset == "pubmed" else 512)
     if method == "gala":
-        return gala(adjacency, features, seed, link_weight=1.0 if task == "link" else 0.0)
+        if task == "node":
+            return gala(adjacency, features, seed)
+        # The reconstruction loss is a sum over every word, so the link loss needs a large
+        # weight to count; this one scored best on Citeseer's validation links.
+        return gala(adjacency, features, seed, link_weight=1e4, epochs=500)
     if method in OURS:
         return ours(method, adjacency, words, seed, key)
     name, _, epochs = method.partition("-")
@@ -284,7 +290,7 @@ def jobs(args, walks):
         for seed in range(args.seeds):
             for task, function, methods in (("link", link_job, LINK), ("node", node_job, NODE)):
                 for method in methods:
-                    if seed < seeds_for(method, dataset, args.seeds):
+                    if seed < seeds_for(method, dataset, args.seeds, task):
                         job = (function, dataset, method, seed, walks[task, dataset])
                         yield (task, dataset, method, seed), job
             if args.g2g_data and dataset != "cora" and seed < seeds_for("", dataset, args.seeds):

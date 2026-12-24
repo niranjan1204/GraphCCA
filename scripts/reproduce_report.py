@@ -80,7 +80,7 @@ NOTES = """## Where this departs from the papers
 | VGAE, ARVGA | Also run with 1000 training steps (`-1000`). At the papers' 200 they are still improving. |
 | ARGA, ARVGA | Five reconstruction steps to each discriminator step. The authors' code could not be read, so this and the discriminator's widths are from memory of it. |
 | GAE family | Above 5000 nodes (Pubmed) a random sample of unlinked pairs stands in for all of them. |
-| GALA | Layer widths 256 and 128 and a link weight of 1 are our choice; the paper's supplement was not available. Clustering with k-means is shown too (`gala-kmeans`). |
+| GALA | Layer widths 256 and 128 are our choice; the paper's supplement was not available. The link loss is weighted 10000 (chosen on Citeseer's validation links) and trained 500 steps; clustering trains 2000, once each on Citeseer and Pubmed. Clustering with k-means is shown too (`gala-kmeans`). |
 | Graph2Gauss | Runs on its authors' copies of Citeseer and Pubmed, made undirected, and scores a pair by the divergence averaged over both directions. 3 hops on Citeseer and 2 on Pubmed. |
 | TADW | No published number for this link task; its clustering numbers are compared. |
 
@@ -100,8 +100,10 @@ NOTES = """## Where this departs from the papers
 
 - **GAE classification with DGI's classifier** (Cora, Citeseer). The table these numbers come from
   does not state the GAE settings.
-- **GALA clustering on Cora.** Its layer widths are not known.
-- **ARGA and VGAE clustering on Pubmed**, and **Graph2Gauss link prediction on Pubmed**.
+- **GALA clustering.** Its layer widths are not known. Other word weightings on Citeseer did not
+  close the gap.
+- **ARGA clustering on Pubmed**, **ARVGA link prediction on Citeseer** (just short at 1000 steps)
+  and **Graph2Gauss link prediction on Pubmed**.
 - **Clustering on Citeseer** is far above the published GAE, VGAE, DeepWalk and TADW numbers.
 """  # noqa: E501
 
