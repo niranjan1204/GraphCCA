@@ -50,6 +50,10 @@ The code is in `src/graphcca/`.
 | `gae.py`, `link_prediction.py` | graph autoencoders, pair scorers |
 | `link_task.py`, `new_node_task.py`, `node_task.py` | the three tasks |
 | `tuning.py`, `pipeline.py`, `cli.py`, `report.py` | choosing settings, test runs, tables |
+| `baselines/`, `clustering.py` | node2vec, TADW, DGI, GALA, Graph2Gauss; node clustering |
+
+The published baselines are run at their papers' settings by `scripts/reproduce.py`. How close
+they come to the published numbers is in [results/reproduction.md](results/reproduction.md).
 
 ### Data and splits
 
@@ -435,6 +439,8 @@ python -m graphcca run --config configs/cora.json --seeds 10 --jobs 4     # test
 python -m graphcca tune --config configs/cora.json --jobs 4               # choose them again
 python scripts/ablation.py --jobs 4
 python scripts/weighting_control.py --jobs 4
+python scripts/reproduce.py --jobs 4        # published baselines, several hours
+python scripts/reproduce_report.py
 ```
 
 Use `citeseer.json` or `pubmed.json` for the other datasets (Pubmed: `--seeds 5`). Tuning takes a
@@ -446,7 +452,7 @@ few hours per dataset.
 configs/          one JSON file per experiment; tuned/ holds the chosen settings
 data/planetoid/   Cora, Citeseer and Pubmed
 src/graphcca/     data, splits, models, the three tasks, tuning and the command line
-scripts/          the CCA ablation and the weighting control
+scripts/          the CCA ablation, the weighting control and the baseline reproduction
 tests/            data checks, split leakage, models and one short real tune and run
 results/          metrics per seed and summary tables
 docs/references/  background papers

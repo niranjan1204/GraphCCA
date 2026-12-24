@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 DATASETS = ("cora", "citeseer", "pubmed")
-# A run counts as reproducing a published number if it is no more than this far below it.
+# A mean counts as reproducing a published number if it is this close to it, in points.
 TOLERANCE = 2.0
 
 VGAE = "Kipf and Welling 2016"
@@ -91,9 +91,18 @@ NOTES = """## Where this departs from the papers
   split). DeepWalk has nothing for them. Between papers that keep a link, AUC is 89.9 and 92.2, above
   the published 80.5 and 84.4. How the VGAE authors scored such papers is not stated.
 - **Graph2Gauss link prediction.** With a plain random split it is 4 to 5 points short. Its authors'
-  split leaves every paper at least one training link; with that split it matches.
-- **K-means on words.** Matches only once word counts are weighted by rarity (tf-idf); on raw counts
-  it is far lower.
+  split leaves every paper at least one training link; with that split Citeseer matches and Pubmed
+  is about 2 points short.
+- **K-means on words.** Comes near the published number only once word counts are weighted by rarity
+  (tf-idf); on raw counts it is far lower on Cora and Citeseer. Weighted, Citeseer is 9 points above.
+
+## Gaps that are not explained
+
+- **GAE classification with DGI's classifier** (Cora, Citeseer). The table these numbers come from
+  does not state the GAE settings.
+- **GALA clustering on Cora.** Its layer widths are not known.
+- **ARGA and VGAE clustering on Pubmed**, and **Graph2Gauss link prediction on Pubmed**.
+- **Clustering on Citeseer** is far above the published GAE, VGAE, DeepWalk and TADW numbers.
 """  # noqa: E501
 
 
@@ -228,23 +237,29 @@ def report(runs):
     # A variant is shown beside the paper's setting, not counted as another published number.
     longer = {(t, d, base(m)): g for t, d, m, g, _ in verdicts if m != base(m)}
     verdicts = [v for v in verdicts if v[2] == base(v[2])]
+    close = [v for v in verdicts if abs(v[3]) <= TOLERANCE]
+    above = [v for v in verdicts if v[3] > TOLERANCE]
     short = [v for v in verdicts if v[3] < -TOLERANCE]
     head = [
         "# Reproduction of the published baselines",
         "",
         "Each cell is our mean ± standard deviation over the runs, then (published, difference).",
-        f"{len(verdicts) - len(short)} of {len(verdicts)} published numbers are reached within "
-        f"{TOLERANCE:.0f} points (first metric of each table).",
-        "",
-        "## Short of the published number",
-        "",
-        "| task | dataset | method | difference | 1000 steps or k-means | source |",
-        "|---|---|---|---|---|---|",
+        f"Of {len(verdicts)} published numbers (first metric of each table), {len(close)} are "
+        f"matched within {TOLERANCE:.0f} points, ours is higher on {len(above)} and lower on "
+        f"{len(short)}.",
     ]
-    for t, d, m, g, s in short:
-        other = longer.get((t, d, m))
-        other = "" if other is None else f"{other:+.1f}"
-        head.append(f"| {t} | {d} | {m} | {g:+.1f} | {other} | {s} |")
+    for title, found in (("Lower than published", short), ("Higher than published", above)):
+        head += [
+            "",
+            f"## {title}",
+            "",
+            "| task | dataset | method | difference | 1000 steps or k-means | source |",
+            "|---|---|---|---|---|---|",
+        ]
+        for t, d, m, g, s in found:
+            other = longer.get((t, d, m))
+            other = "" if other is None else f"{other:+.1f}"
+            head.append(f"| {t} | {d} | {m} | {g:+.1f} | {other} | {s} |")
     return "\n".join([*head, "", NOTES, *lines])
 
 
