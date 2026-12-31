@@ -118,3 +118,9 @@ def linked_deepwalk(
         loss.backward()
         optimizer.step()
     return inputs.detach().numpy().copy()
+
+
+def citation_deepwalk(adjacency, dim, seed, links):
+    """:func:`linked_deepwalk` with the walks of the published DeepWalk setting."""
+    rng = np.random.default_rng(seed)
+    return linked_deepwalk(adjacency, dim, 10, 80, rng, seed, links)

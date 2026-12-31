@@ -329,102 +329,6 @@
     }
    }
   },
-  "gae (links)": {
-   "unsupervised": {
-    "uniform": {
-     "settings": {
-      "dim": 32,
-      "hidden": 64
-     },
-     "scorer": {
-      "kind": "dot"
-     },
-     "val": 0.8643
-    },
-    "two_hop": {
-     "settings": {
-      "dim": 16,
-      "hidden": 32
-     },
-     "scorer": {
-      "kind": "dot"
-     },
-     "val": 0.5848
-    }
-   },
-   "trained": {
-    "uniform": {
-     "settings": {
-      "dim": 32,
-      "hidden": 64
-     },
-     "scorer": {
-      "kind": "dot"
-     },
-     "val": 0.8643
-    },
-    "two_hop": {
-     "settings": {
-      "dim": 64,
-      "hidden": 128
-     },
-     "scorer": {
-      "hard_fraction": 1.0,
-      "kind": "tanh",
-      "rate": 0.01
-     },
-     "val": 0.6263
-    }
-   }
-  },
-  "vgae (links + words)": {
-   "unsupervised": {
-    "uniform": {
-     "settings": {
-      "dim": 64,
-      "hidden": 128
-     },
-     "scorer": {
-      "kind": "dot"
-     },
-     "val": 0.9269
-    },
-    "two_hop": {
-     "settings": {
-      "dim": 64,
-      "hidden": 128
-     },
-     "scorer": {
-      "kind": "dot"
-     },
-     "val": 0.6329
-    }
-   },
-   "trained": {
-    "uniform": {
-     "settings": {
-      "dim": 64,
-      "hidden": 128
-     },
-     "scorer": {
-      "kind": "dot"
-     },
-     "val": 0.9269
-    },
-    "two_hop": {
-     "settings": {
-      "dim": 64,
-      "hidden": 128
-     },
-     "scorer": {
-      "hard_fraction": 1.0,
-      "kind": "tanh",
-      "rate": 0.01
-     },
-     "val": 0.6913
-    }
-   }
-  },
   "graphcca shared": {
    "unsupervised": {
     "uniform": {
@@ -760,14 +664,6 @@
   },
   "classical cca": {
    "latent_dim": 32
-  },
-  "gae (links)": {
-   "dim": 32,
-   "hidden": 64
-  },
-  "vgae (links + words)": {
-   "dim": 64,
-   "hidden": 128
   },
   "graphcca shared": {
    "latent_dim": 50,

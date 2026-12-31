@@ -7,8 +7,13 @@ from torch import nn
 from graphcca.gae import multiply, normalised_graph, row_normalised
 
 
-def dgi(adjacency, features, seed, dim=512, learning_rate=1e-3, patience=20, epochs=2000):
-    """Train the encoder to tell node summaries of the real graph from shuffled features."""
+def dgi(
+    adjacency, features, seed, dim=512, learning_rate=1e-3, patience=20, epochs=2000, apply=None
+):
+    """Train the encoder to tell node summaries of the real graph from shuffled features.
+
+    ``apply`` is ``(adjacency, features)`` of a graph to encode with the best weights instead.
+    """
     torch.manual_seed(seed)
     graph = normalised_graph(adjacency)
     inputs = row_normalised(features)
@@ -20,8 +25,8 @@ def dgi(adjacency, features, seed, dim=512, learning_rate=1e-3, patience=20, epo
     optimizer = torch.optim.Adam([weight, bias, bilinear, *activation.parameters()], learning_rate)
     target = torch.cat((torch.ones(num_nodes), torch.zeros(num_nodes)))
 
-    def encode(projected):
-        return activation(torch.sparse.mm(graph, projected) + bias)
+    def encode(projected, over=graph):
+        return activation(torch.sparse.mm(over, projected) + bias)
 
     best, stale, state = np.inf, 0, None
     for _ in range(epochs):
@@ -36,10 +41,15 @@ def dgi(adjacency, features, seed, dim=512, learning_rate=1e-3, patience=20, epo
         loss.backward()
         if loss.item() < best:
             best, stale = loss.item(), 0
-            state = real.detach().numpy().copy()
+            state = [p.detach().clone() for p in (weight, bias, activation.weight)]
         else:
             stale += 1
             if stale == patience:
                 break
         optimizer.step()
-    return state
+    with torch.no_grad():
+        for parameter, value in zip((weight, bias, activation.weight), state, strict=True):
+            parameter.copy_(value)
+        if apply is not None:
+            graph, inputs = normalised_graph(apply[0]), row_normalised(apply[1])
+        return encode(multiply(inputs, weight), graph).numpy()

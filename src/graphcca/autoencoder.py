@@ -54,7 +54,7 @@ def compress_features(
     else:
         encoder, decoder = nn.Linear(width, dim), nn.Linear(dim, width)
     model = nn.Sequential(encoder, decoder)
-    link_loss = LinkLoss.build(links, len(inputs), batch_size)
+    link_loss = LinkLoss.build(links, len(inputs), batch_size, fit_on)
     parameters = list(model.parameters())
     if link_loss:
         parameters += list(link_loss.parameters())

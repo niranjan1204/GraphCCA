@@ -5,12 +5,23 @@ import scipy.sparse as sp
 from sklearn.decomposition import TruncatedSVD
 
 
-def tadw(adjacency, features, seed, dim=80, penalty=0.2, text_dim=200, iterations=20, fit_on=None):
+def tadw(
+    adjacency,
+    features,
+    seed,
+    dim=80,
+    penalty=0.2,
+    text_dim=200,
+    iterations=20,
+    fit_on=None,
+    apply=None,
+):
     """Factorise ``M ~ W' H T'`` by alternating least squares.
 
     ``M = (P + P^2) / 2`` for the row-normalised adjacency ``P`` and ``T`` is the SVD of the
     text features. Returns ``(structure, text)``: ``W'`` and ``T H'``, each ``(num_nodes, dim)``.
-    A node with no edge has a zero row in ``W'``, so ``text`` alone places a new node.
+    A node with no edge has a zero row in ``W'``, so ``text`` alone places a new node; ``apply``
+    gives the features of the nodes to return ``text`` for, if not those factorised.
     """
     rng = np.random.default_rng(seed)
     degrees = np.asarray(adjacency.sum(axis=1)).ravel()
@@ -34,4 +45,7 @@ def tadw(adjacency, features, seed, dim=80, penalty=0.2, text_dim=200, iteration
         rotated = vectors.T @ target @ gram_vectors
         rotated /= np.outer(values, gram_values) + penalty
         mapping = vectors @ rotated @ gram_vectors.T
+    if apply is not None:
+        text = svd.transform(apply)
+        text = text / np.maximum(np.linalg.norm(text, axis=1, keepdims=True), 1e-12)
     return nodes.T, text @ mapping.T

@@ -37,13 +37,15 @@ def graph_autoencoder(
     adversarial=False,
     learning_rate=0.01,
     keep="best",
+    apply=None,
 ):
     """Train on the training edges and return the node embedding.
 
     ``adversarial`` adds the regulariser of ARGA (Pan et al., 2018): after five reconstruction
     steps a discriminator learns to tell the codes from standard normal draws, and one step of
     the encoder works against it. ``keep="best"`` returns the epoch with the best validation
-    AUC, ``"last"`` the final one as the papers do.
+    AUC, ``"last"`` the final one as the papers do. ``apply`` is ``(adjacency, features)`` of a
+    graph to encode with the trained weights instead of the training graph.
     """
     num_nodes = split.train_adjacency.shape[0]
     graph = normalised_graph(split.train_adjacency)
@@ -96,9 +98,12 @@ def graph_autoencoder(
             scores = np.sum(embedding[val_pairs[:, 0]] * embedding[val_pairs[:, 1]], axis=1)
             score = roc_auc_score(val_labels, scores)
             if score > best_score:
-                best_score, best = score, embedding.copy()
+                best_score = score
+                best = {name: value.clone() for name, value in model.state_dict().items()}
     if keep == "best":
-        return best
+        model.load_state_dict(best)
+    if apply is not None:
+        graph, inputs = normalised_graph(apply[0]), row_normalised(apply[1])
     with torch.no_grad():
         return model(graph, inputs)[0].numpy()
 

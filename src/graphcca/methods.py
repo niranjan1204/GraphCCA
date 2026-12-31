@@ -7,11 +7,9 @@ settings into node vectors. All methods share the two views, so none gets better
 from itertools import product
 
 import numpy as np
-import torch
 
 from graphcca.cca import classical_cca
 from graphcca.embeddings import beside_views, fit_cca, fit_shared, shared_dims, unit_rows
-from graphcca.gae import graph_autoencoder
 
 # Trained link predictors are not fitted on these: they are as wide as the vocabulary.
 UNTRAINED = ("words", "tf-idf words")
@@ -26,7 +24,11 @@ BUILDING_BLOCKS = (
 
 
 def grid(config):
-    """Return ``{method: [settings, ...]}``."""
+    """Return ``{method: [settings, ...]}``.
+
+    These are GraphCCA and the views it is built from; the published baselines are in
+    :mod:`graphcca.compared`.
+    """
     search = config.search
     widest = min(config.text_dim, config.node_dim)
     classical = [{"latent_dim": k} for k in shared_dims(config, widest)]
@@ -36,7 +38,6 @@ def grid(config):
         {"text_weight": t, "link_weight": w}
         for t, w in product(search["text_weight"], search["link_weight"])
     ]
-    gae = [{"hidden": h, "dim": d} for h, d in search["gae_size"]]
     return {
         "words": [{}],
         "tf-idf words": [{}],
@@ -44,8 +45,6 @@ def grid(config):
         "deepwalk": [{}],
         "concat": [{"link_weight": w} for w in search["concat_weight"]],
         "classical cca": classical,
-        "gae (links)": gae,
-        "vgae (links + words)": gae,
         "graphcca shared": shared,
         "graphcca shared + views": [
             k | w for k, w in product(shared[-len(search["cca_weight"]) :], weights)
@@ -57,13 +56,10 @@ def grid(config):
 
 
 class Embedder:
-    """Builds the embeddings of one set of views, fitting each CCA and autoencoder once.
+    """Builds the embeddings of one set of views, fitting each CCA once."""
 
-    ``split`` supplies the training and validation edges of the graph autoencoders.
-    """
-
-    def __init__(self, config, views, split, seed):
-        self.config, self.views, self.split, self.seed = config, views, split, seed
+    def __init__(self, config, views):
+        self.config, self.views = config, views
         self._cache = {}
 
     def __call__(self, method, settings):
@@ -92,7 +88,7 @@ class Embedder:
         elif method.startswith("graphcca"):
             latent = self.cca(settings["latent_dim"]).latent
         else:
-            return self._once((method, *settings.values()), lambda: self._gae(method, settings))
+            raise ValueError(f"Unknown method {method!r}")
         if method.endswith("+ views"):
             return beside_views(latent, views, settings["text_weight"], settings["link_weight"])
         return latent
@@ -107,14 +103,6 @@ class Embedder:
         return self._once(
             ("shared", latent_dim),
             lambda: fit_shared(self.config, self.views.text, self.views.links, latent_dim),
-        )
-
-    def _gae(self, method, settings):
-        torch.manual_seed(self.seed)
-        variational = method.startswith("vgae")
-        features = self.views.tfidf if variational else None
-        return graph_autoencoder(
-            self.split, features, variational, settings["hidden"], settings["dim"]
         )
 
     def _once(self, key, build):

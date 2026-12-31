@@ -22,10 +22,12 @@ def gala(
     learning_rate=1e-4,
     epochs=2000,
     link_weight=0.0,
+    apply=None,
 ):
     """Return the codes ``(num_nodes, widths[-1])``.
 
     ``link_weight`` adds the graph-autoencoder link loss the paper uses for link prediction.
+    ``apply`` is ``(adjacency, features)`` of a graph to encode with the trained weights instead.
     """
     torch.manual_seed(seed)
     num_nodes = adjacency.shape[0]
@@ -70,4 +72,6 @@ def gala(
         loss.backward()
         optimizer.step()
     with torch.no_grad():
+        if apply is not None:
+            smooth, words = normalised_graph(apply[0]), as_input(apply[1])
         return encode().numpy()

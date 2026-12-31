@@ -5,7 +5,6 @@ from sklearn.linear_model import LogisticRegression
 
 from graphcca.embeddings import build_views, unit_rows
 from graphcca.methods import Embedder, grid
-from graphcca.splits import split_edges
 
 REGULARISATION = (0.01, 0.1, 1.0, 10.0, 100.0)
 
@@ -26,10 +25,8 @@ def accuracy(embedding, labels):
 
 
 def _embedder(config, adjacency, features, seed):
-    """Embeddings are learned without any label, from every node and nearly every edge."""
-    views = build_views(config, adjacency, features, seed)
-    split = split_edges(adjacency, 0.0, config.val_fraction, np.random.default_rng(seed))
-    return Embedder(config, views, split, seed)
+    """Embeddings are learned without any label, from every node and every edge."""
+    return Embedder(config, build_views(config, adjacency, features, seed))
 
 
 def validate(config, adjacency, features, labels, seed):

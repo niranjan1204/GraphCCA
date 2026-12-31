@@ -27,7 +27,7 @@ def prepare(config, adjacency, features, seed):
         adjacency, config.test_fraction, config.val_fraction, np.random.default_rng(seed)
     )
     views = build_views(config, split.train_adjacency, features, seed)
-    return split, Embedder(config, views, split, seed)
+    return split, Embedder(config, views)
 
 
 def validate(config, adjacency, features, seed):
