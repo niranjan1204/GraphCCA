@@ -3,6 +3,7 @@
 import statistics
 
 COLUMNS = (("uniform", "random"), ("two_hop", "two-hop"))
+CLUSTERING = ("acc", "nmi", "ari")
 
 
 def summarise(runs):
@@ -12,21 +13,26 @@ def summarise(runs):
     if "links" in runs[0]:
         for mode, by_method in runs[0]["links"].items():
             rows = [
-                _row(runs, method, lambda r, m, mode=mode: r["links"][mode][m])
-                for method in by_method
+                _row(runs, method, lambda r, mode=mode: r["links"][mode]) for method in by_method
             ]
             sections.append((f"Link prediction, {mode}", head, rows))
     if "new_nodes" in runs[0]:
-        rows = [
-            _row(runs, method, lambda r, m: r["new_nodes"][m]) for method in runs[0]["new_nodes"]
-        ]
+        rows = [_row(runs, method, lambda r: r["new_nodes"]) for method in runs[0]["new_nodes"]]
         sections.append(("Links of new papers, from text alone", head, rows))
     if "classification" in runs[0]:
         rows = [
-            [method, _mean_std([r["classification"][method] for r in runs])]
+            [method, _mean_std(_of(runs, "classification", method))]
             for method in runs[0]["classification"]
         ]
         sections.append(("Node classification", ["Method", "Test accuracy"], rows))
+    if "clustering" in runs[0]:
+        rows = [
+            [method]
+            + [_mean_std([v[key] for v in _of(runs, "clustering", method)]) for key in CLUSTERING]
+            for method in runs[0]["clustering"]
+        ]
+        head_of = ["Method", *(key.upper() for key in CLUSTERING)]
+        sections.append(("Node clustering (k-means)", head_of, rows))
     if "cca" in runs[0]:
         keys = list(runs[0]["cca"])
         rows = [[r["seed"], *[r["cca"][k] for k in keys]] for r in runs]
@@ -34,11 +40,15 @@ def summarise(runs):
     return "\n".join(_table(*section) for section in sections)
 
 
+def _of(runs, task, method):
+    """The method's result in every run that has it; the slowest methods are in fewer."""
+    return [r[task][method] for r in runs if method in r[task]]
+
+
 def _row(runs, method, pick):
+    found = [pick(r)[method] for r in runs if method in pick(r)]
     return [method] + [
-        _mean_std([pick(r, method)[kind][key] for r in runs])
-        for kind, _ in COLUMNS
-        for key in ("auc", "ap")
+        _mean_std([f[kind][key] for f in found]) for kind, _ in COLUMNS for key in ("auc", "ap")
     ]
 
 
