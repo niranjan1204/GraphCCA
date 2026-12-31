@@ -19,7 +19,7 @@ from graphcca.baselines.graph2gauss import energy_scorer, graph2gauss
 from graphcca.baselines.node2vec import node2vec
 from graphcca.baselines.tadw import tadw
 from graphcca.deepwalk import citation_deepwalk
-from graphcca.embeddings import link_view, unit_rows
+from graphcca.embeddings import unit_rows
 from graphcca.gae import graph_autoencoder
 from graphcca.link_prediction import (
     NEGATIVES,
@@ -181,7 +181,7 @@ def embed(config, method, settings, data, seed):
     elif method == "node2vec":
         vectors = node2vec(data.adjacency, seed, settings["p"], settings["q"])
     elif method == "deepwalk + words":
-        links = link_view(config, data.adjacency, seed)
+        links = node2vec(data.adjacency, seed)  # DeepWalk at its paper's setting
         vectors = np.hstack((unit_rows(links), settings["weight"] * unit_rows(data.weighted)))
     else:
         edges, hard = link_pairs(data.adjacency)
