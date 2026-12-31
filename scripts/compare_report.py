@@ -88,18 +88,18 @@ def head_to_head(runs):
     for setting in tables[0]:
         ours = GRAPHCCA_NEW if setting.startswith("New") else GRAPHCCA
         names = {name for table in tables for name in table[setting]}
-        means = {
-            name: statistics.mean(t[setting][name] for t in tables if name in t[setting])
+        # A baseline run on fewer splits is compared with GraphCCA on those same splits.
+        paired = {
+            name: [(t[setting][ours], t[setting][name]) for t in tables if name in t[setting]]
             for name in names
+            if name not in NOT_BASELINES
         }
-        baselines = [n for n in names if n not in NOT_BASELINES]
-        best = max(baselines, key=means.get)
-        paired = [t[setting] for t in tables if best in t[setting]]
-        wins = sum(t[ours] > t[best] for t in paired)
-        rank = 1 + sum(means[n] > means[ours] for n in baselines)
-        rows.append(
-            (setting, means[ours], best, means[best], wins, len(paired), rank, len(baselines) + 1)
-        )
+        lead = {name: statistics.mean(b - a for a, b in pairs) for name, pairs in paired.items()}
+        best = max(lead, key=lead.get)
+        mine, theirs = (statistics.mean(values) for values in zip(*paired[best], strict=True))
+        wins = sum(a > b for a, b in paired[best])
+        rank = 1 + sum(value > 0 for value in lead.values())
+        rows.append((setting, mine, best, theirs, wins, len(paired[best]), rank, len(lead) + 1))
     return rows
 
 
@@ -114,8 +114,9 @@ def report(results):
         "# GraphCCA against every baseline on the same splits",
         "",
         "GraphCCA is `graphcca shared + views` (for new papers, `+ text`). The baseline shown is",
-        "the one with the highest test mean, which favours the baselines. *Splits won* counts test",
-        f"splits where GraphCCA scores above it. Means within {LEVEL} are level.",
+        "the one furthest ahead of GraphCCA on test, which favours the baselines. Both means are",
+        "over the splits that baseline ran on. *Splits won* counts those where GraphCCA scores",
+        f"above it. Means within {LEVEL} are level.",
     ]
     count = {"ahead": 0, "level": 0, "behind": 0}
     for dataset in DATASETS:
