@@ -1,0 +1,801 @@
+{
+ "links": {
+  "gae (links)": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "dim": 64,
+      "hidden": 128
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.8635
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 16,
+      "hidden": 32
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.5862
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "dim": 64,
+      "hidden": 128
+     },
+     "scorer": {
+      "hard_fraction": 0.0,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.8683
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 32,
+      "hidden": 64
+     },
+     "scorer": {
+      "hard_fraction": 1.0,
+      "kind": "tanh",
+      "rate": 0.01
+     },
+     "val": 0.6253
+    }
+   }
+  },
+  "gae (links + words)": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "dim": 32,
+      "hidden": 64,
+      "input": "words"
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.9385
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 32,
+      "hidden": 64,
+      "input": "tf-idf"
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.6281
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "dim": 32,
+      "hidden": 64,
+      "input": "words"
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.9385
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 32,
+      "hidden": 64,
+      "input": "words"
+     },
+     "scorer": {
+      "hard_fraction": 1.0,
+      "kind": "tanh",
+      "rate": 0.01
+     },
+     "val": 0.6812
+    }
+   }
+  },
+  "vgae (links + words)": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "dim": 32,
+      "hidden": 64,
+      "input": "tf-idf"
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.9338
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 32,
+      "hidden": 64,
+      "input": "tf-idf"
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.6309
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "dim": 32,
+      "hidden": 64,
+      "input": "tf-idf"
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.9338
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 32,
+      "hidden": 64,
+      "input": "words"
+     },
+     "scorer": {
+      "hard_fraction": 1.0,
+      "kind": "tanh",
+      "rate": 0.01
+     },
+     "val": 0.6828
+    }
+   }
+  },
+  "arga": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "dim": 16,
+      "hidden": 32
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.9221
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 16,
+      "hidden": 32
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.6105
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "dim": 16,
+      "hidden": 32
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.9221
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 16,
+      "hidden": 32
+     },
+     "scorer": {
+      "hard_fraction": 1.0,
+      "kind": "tanh",
+      "rate": 0.01
+     },
+     "val": 0.6615
+    }
+   }
+  },
+  "dgi": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "dim": 512
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.9308
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 512
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.6266
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "dim": 512
+     },
+     "scorer": {
+      "hard_fraction": 0.0,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.9543
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 512
+     },
+     "scorer": {
+      "hard_fraction": 0.5,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.7445
+    }
+   }
+  },
+  "gala": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "link_weight": 10000.0
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.9486
+    },
+    "two_hop": {
+     "settings": {
+      "link_weight": 1000.0
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.7027
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "link_weight": 10000.0
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.9486
+    },
+    "two_hop": {
+     "settings": {
+      "link_weight": 10000.0
+     },
+     "scorer": {
+      "hard_fraction": 1.0,
+      "kind": "tanh",
+      "rate": 0.01
+     },
+     "val": 0.7058
+    }
+   }
+  },
+  "graph2gauss": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "hops": 1
+     },
+     "scorer": {
+      "kind": "energy"
+     },
+     "val": 0.9417
+    },
+    "two_hop": {
+     "settings": {
+      "hops": 1
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.5949
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "hops": 1
+     },
+     "scorer": {
+      "hard_fraction": 0.0,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.943
+    },
+    "two_hop": {
+     "settings": {
+      "hops": 1
+     },
+     "scorer": {
+      "hard_fraction": 1.0,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.7102
+    }
+   }
+  },
+  "tadw": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "dim": 80,
+      "penalty": 1.0
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.8941
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 160,
+      "penalty": 0.2
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.7043
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "dim": 80,
+      "penalty": 1.0
+     },
+     "scorer": {
+      "hard_fraction": 0.0,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.9446
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 160,
+      "penalty": 1.0
+     },
+     "scorer": {
+      "hard_fraction": 0.5,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.764
+    }
+   }
+  },
+  "node2vec": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "p": 4,
+      "q": 1
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.8177
+    },
+    "two_hop": {
+     "settings": {
+      "p": 4,
+      "q": 0.25
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.5164
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "p": 4,
+      "q": 0.25
+     },
+     "scorer": {
+      "hard_fraction": 0.0,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.8872
+    },
+    "two_hop": {
+     "settings": {
+      "p": 4,
+      "q": 0.25
+     },
+     "scorer": {
+      "hard_fraction": 1.0,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.6137
+    }
+   }
+  },
+  "arvga": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "dim": 16,
+      "hidden": 32
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.9347
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 16,
+      "hidden": 32
+     },
+     "scorer": {
+      "kind": "dot"
+     },
+     "val": 0.6384
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "dim": 16,
+      "hidden": 32
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.9347
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 16,
+      "hidden": 32
+     },
+     "scorer": {
+      "hard_fraction": 1.0,
+      "kind": "tanh",
+      "rate": 0.01
+     },
+     "val": 0.6762
+    }
+   }
+  },
+  "deepwalk + links": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "dim": 50,
+      "hard_fraction": 0.0
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.8378
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 128,
+      "hard_fraction": 0.5
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.6241
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "dim": 50,
+      "hard_fraction": 0.5
+     },
+     "scorer": {
+      "hard_fraction": 0.0,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.8755
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 128,
+      "hard_fraction": 0.5
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.6241
+    }
+   }
+  },
+  "autoencoder + links": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "dim": 128,
+      "hard_fraction": 0.0,
+      "weight": 0.5
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.9422
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 128,
+      "hard_fraction": 0.5,
+      "weight": 0.5
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.7663
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "dim": 128,
+      "hard_fraction": 0.0,
+      "weight": 0.5
+     },
+     "scorer": {
+      "hard_fraction": 0.0,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.9452
+    },
+    "two_hop": {
+     "settings": {
+      "dim": 64,
+      "hard_fraction": 0.5,
+      "weight": 0.5
+     },
+     "scorer": {
+      "hard_fraction": 0.0,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.7678
+    }
+   }
+  },
+  "deepwalk + words": {
+   "unsupervised": {
+    "uniform": {
+     "settings": {
+      "weight": 2.0
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.8779
+    },
+    "two_hop": {
+     "settings": {
+      "weight": 2.0
+     },
+     "scorer": {
+      "kind": "cosine"
+     },
+     "val": 0.6039
+    }
+   },
+   "trained": {
+    "uniform": {
+     "settings": {
+      "weight": 2.0
+     },
+     "scorer": {
+      "hard_fraction": 0.0,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.9474
+    },
+    "two_hop": {
+     "settings": {
+      "weight": 2.0
+     },
+     "scorer": {
+      "hard_fraction": 0.5,
+      "kind": "metric",
+      "rate": 0.003
+     },
+     "val": 0.7292
+    }
+   }
+  }
+ },
+ "new_nodes": {
+  "gae (links + words)": {
+   "uniform": {
+    "dim": 32,
+    "hidden": 64,
+    "input": "words",
+    "scorer": "cosine"
+   },
+   "two_hop": {
+    "dim": 32,
+    "hidden": 64,
+    "input": "tf-idf",
+    "scorer": "dot"
+   }
+  },
+  "vgae (links + words)": {
+   "uniform": {
+    "dim": 32,
+    "hidden": 64,
+    "input": "words",
+    "scorer": "cosine"
+   },
+   "two_hop": {
+    "dim": 32,
+    "hidden": 64,
+    "input": "tf-idf",
+    "scorer": "cosine"
+   }
+  },
+  "dgi": {
+   "uniform": {
+    "dim": 512,
+    "scorer": "cosine"
+   },
+   "two_hop": {
+    "dim": 512,
+    "scorer": "cosine"
+   }
+  },
+  "arga": {
+   "uniform": {
+    "dim": 16,
+    "hidden": 32,
+    "scorer": "cosine"
+   },
+   "two_hop": {
+    "dim": 16,
+    "hidden": 32,
+    "scorer": "dot"
+   }
+  },
+  "graph2gauss": {
+   "uniform": {
+    "hops": 1,
+    "scorer": "cosine"
+   },
+   "two_hop": {
+    "hops": 1,
+    "scorer": "cosine"
+   }
+  },
+  "gala": {
+   "uniform": {
+    "link_weight": 10000.0,
+    "scorer": "cosine"
+   },
+   "two_hop": {
+    "link_weight": 0.0,
+    "scorer": "cosine"
+   }
+  },
+  "tadw": {
+   "uniform": {
+    "dim": 80,
+    "penalty": 1.0,
+    "scorer": "cosine"
+   },
+   "two_hop": {
+    "dim": 160,
+    "penalty": 0.2,
+    "scorer": "cosine"
+   }
+  },
+  "autoencoder + links": {
+   "uniform": {
+    "dim": 64,
+    "hard_fraction": 0.0,
+    "scorer": "cosine",
+    "weight": 0.5
+   },
+   "two_hop": {
+    "dim": 128,
+    "hard_fraction": 0.5,
+    "scorer": "cosine",
+    "weight": 0.5
+   }
+  },
+  "arvga": {
+   "uniform": {
+    "dim": 16,
+    "hidden": 32,
+    "scorer": "cosine"
+   },
+   "two_hop": {
+    "dim": 16,
+    "hidden": 32,
+    "scorer": "dot"
+   }
+  }
+ },
+ "classification": {
+  "gae (links)": {
+   "dim": 32,
+   "hidden": 64
+  },
+  "gae (links + words)": {
+   "dim": 32,
+   "hidden": 64,
+   "input": "tf-idf"
+  },
+  "vgae (links + words)": {
+   "dim": 32,
+   "hidden": 64,
+   "input": "words"
+  },
+  "dgi": {
+   "dim": 512
+  },
+  "arga": {
+   "dim": 16,
+   "hidden": 32
+  },
+  "graph2gauss": {
+   "hops": 1
+  },
+  "tadw": {
+   "dim": 80,
+   "penalty": 1.0
+  },
+  "node2vec": {
+   "p": 4,
+   "q": 0.25
+  },
+  "gala": {
+   "link_weight": 0.0
+  },
+  "arvga": {
+   "dim": 16,
+   "hidden": 32
+  },
+  "deepwalk + links": {
+   "dim": 128,
+   "hard_fraction": 0.0
+  },
+  "autoencoder + links": {
+   "dim": 64,
+   "hard_fraction": 0.0,
+   "weight": 0.5
+  },
+  "deepwalk + words": {
+   "weight": 2.0
+  }
+ }
+}
