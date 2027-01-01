@@ -4,25 +4,25 @@ Link AUC on the test splits, Bayesian fit / ordinary CCA with the same weighting
 
 | Scoring | Method | random | two-hop |
 |---|---|---|---|
-| unsupervised | graphcca shared | 0.937 / 0.940 | 0.633 / 0.636 |
-| unsupervised | graphcca shared + views | 0.939 / 0.942 | 0.677 / 0.677 |
-| trained | graphcca shared | 0.937 / 0.940 | 0.676 / 0.682 |
-| trained | graphcca shared + views | 0.940 / 0.941 | 0.736 / 0.735 |
+| unsupervised | graphcca shared | 0.941 / 0.942 | 0.637 / 0.644 |
+| unsupervised | graphcca shared + views | 0.943 / 0.945 | 0.677 / 0.678 |
+| trained | graphcca shared | 0.941 / 0.942 | 0.680 / 0.687 |
+| trained | graphcca shared + views | 0.944 / 0.944 | 0.740 / 0.740 |
 
 ### citeseer
 
 | Scoring | Method | random | two-hop |
 |---|---|---|---|
-| unsupervised | graphcca shared | 0.936 / 0.944 | 0.610 / 0.610 |
-| unsupervised | graphcca shared + views | 0.954 / 0.952 | 0.725 / 0.725 |
-| trained | graphcca shared | 0.935 / 0.943 | 0.631 / 0.631 |
-| trained | graphcca shared + views | 0.971 / 0.972 | 0.769 / 0.769 |
+| unsupervised | graphcca shared | 0.940 / 0.944 | 0.609 / 0.610 |
+| unsupervised | graphcca shared + views | 0.959 / 0.958 | 0.727 / 0.727 |
+| trained | graphcca shared | 0.939 / 0.944 | 0.633 / 0.626 |
+| trained | graphcca shared + views | 0.974 / 0.974 | 0.771 / 0.770 |
 
 ### pubmed
 
 | Scoring | Method | random | two-hop |
 |---|---|---|---|
-| unsupervised | graphcca shared | 0.949 / 0.948 | 0.610 / 0.610 |
-| unsupervised | graphcca shared + views | 0.952 / 0.951 | 0.636 / 0.635 |
-| trained | graphcca shared | 0.949 / 0.948 | 0.612 / 0.612 |
-| trained | graphcca shared + views | 0.961 / 0.961 | 0.693 / 0.693 |
+| unsupervised | graphcca shared | 0.949 / 0.947 | 0.606 / 0.605 |
+| unsupervised | graphcca shared + views | 0.952 / 0.950 | 0.632 / 0.632 |
+| trained | graphcca shared | 0.949 / 0.947 | 0.608 / 0.607 |
+| trained | graphcca shared + views | 0.960 / 0.960 | 0.694 / 0.694 |
